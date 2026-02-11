@@ -55,6 +55,7 @@ function App() {
   const sidebarWidth = sidebarCollapsed ? '64px' : '240px';
   const [directToken, setDirectToken] = useState('');
   const [isConfigOpen, setIsConfigOpen] = useState(false);
+  const [isExpired, setIsExpired] = useState(false);
 
   useEffect(() => {
     const initAuth = async () => {
@@ -82,12 +83,17 @@ function App() {
         }
       }
       else {
-        // Check if we already have a valid session
-        const token = await apsService.getAccessToken();
-        if (token) {
-          setIsAuthenticated(true);
-          const profile = await apsService.getUserProfile();
-          setUser(profile);
+        // Check if we have any token (saved via previous session)
+        if (apsService.accessToken) {
+          if (apsService.isTokenExpired()) {
+            console.log("Token found but expired.");
+            setIsExpired(true);
+            setDirectToken(apsService.accessToken); // Pre-fill to show what was there
+          } else {
+            setIsAuthenticated(true);
+            const profile = await apsService.getUserProfile();
+            setUser(profile);
+          }
         }
       }
       setIsLoading(false);
@@ -104,10 +110,19 @@ function App() {
     const success = await apsService.setDirectToken(directToken);
     if (success) {
       setIsAuthenticated(true);
+      setIsExpired(false);
       const profile = await apsService.getUserProfile();
       setUser(profile);
     }
     setIsLoading(false);
+  };
+
+  const handleClearToken = () => {
+    apsService.clearToken();
+    setIsAuthenticated(false);
+    setIsExpired(false);
+    setDirectToken('');
+    setUser(null);
   };
 
   useEffect(() => {
@@ -203,12 +218,22 @@ function App() {
                           >
                             Go
                           </button>
+                          {isExpired && (
+                            <button
+                              type="button"
+                              onClick={handleClearToken}
+                              className="px-4 py-3 rounded-xl bg-red-500/10 hover:bg-red-500/20 border border-red-500/20 text-red-400 font-medium transition-all"
+                              title="Clear Token"
+                            >
+                              Clear
+                            </button>
+                          )}
                         </div>
-                        <p className="mt-3 text-xs text-gray-500 flex items-center gap-1">
+                        <p className={`mt-3 text-xs flex items-center gap-1 ${isExpired ? 'text-red-400 animate-pulse' : 'text-gray-500'}`}>
                           <span>
-                            <AlertCircle className="w-3 h-3" />
+                            {isExpired ? <AlertCircle className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
                           </span>
-                          Direct tokens expire in 60 minutes
+                          {isExpired ? 'Token Expired - Please provide a new one' : 'Direct tokens expire in 60 minutes'}
                         </p>
                       </form>
                     </div>

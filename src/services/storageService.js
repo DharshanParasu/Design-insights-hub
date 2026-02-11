@@ -1,6 +1,29 @@
 // Storage service for dashboard persistence
 const STORAGE_KEY = 'analytical_hub_dashboards';
 
+// Migration helper: converts legacy flat dashboards to multi-page format
+const migrateDashboard = (dashboard) => {
+    if (!dashboard) return dashboard;
+    // Already migrated
+    if (dashboard.pages && Array.isArray(dashboard.pages)) return dashboard;
+    // Legacy format: flat components/layout → wrap into a default page
+    const defaultPage = {
+        id: `page-${Date.now()}`,
+        name: 'Page 1',
+        components: dashboard.components || [],
+        layout: dashboard.layout || []
+    };
+    const migrated = {
+        ...dashboard,
+        activePageId: defaultPage.id,
+        pages: [defaultPage]
+    };
+    // Remove legacy top-level keys
+    delete migrated.components;
+    delete migrated.layout;
+    return migrated;
+};
+
 export const storageService = {
     // --- Projects ---
     getProjects() {
@@ -69,7 +92,8 @@ export const storageService = {
     getAllDashboards() {
         try {
             const data = localStorage.getItem(STORAGE_KEY);
-            return data ? JSON.parse(data) : [];
+            const dashboards = data ? JSON.parse(data) : [];
+            return dashboards.map(migrateDashboard);
         } catch (error) {
             console.error('Error loading dashboards:', error);
             return [];
@@ -82,7 +106,7 @@ export const storageService = {
         return dashboards.filter(d => d.projectId === projectId);
     },
 
-    // Get dashboard by ID
+    // Get dashboard by ID (auto-migrates legacy format)
     getDashboard(id) {
         const dashboards = this.getAllDashboards();
         return dashboards.find(d => d.id === id);

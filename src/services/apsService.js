@@ -3,8 +3,9 @@ import apsConfig from '../config/aps.config';
 
 class APSService {
     constructor() {
-        this.accessToken = null;
-        this.tokenExpiry = null;
+        this.accessToken = localStorage.getItem('aps_access_token');
+        const expiry = localStorage.getItem('aps_token_expiry');
+        this.tokenExpiry = expiry ? parseInt(expiry) : null;
     }
 
     // --- 3-Legged OAuth Methods ---
@@ -20,6 +21,9 @@ class APSService {
             this.accessToken = token;
             // Set a generous expiry for manual tokens (1 hour)
             this.tokenExpiry = Date.now() + (3600 * 1000);
+
+            localStorage.setItem('aps_access_token', this.accessToken);
+            localStorage.setItem('aps_token_expiry', this.tokenExpiry.toString());
             return true;
         }
         return false;
@@ -59,6 +63,9 @@ class APSService {
                 this.accessToken = data.access_token;
                 this.tokenExpiry = Date.now() + (data.expires_in * 1000) - 60000;
 
+                localStorage.setItem('aps_access_token', this.accessToken);
+                localStorage.setItem('aps_token_expiry', this.tokenExpiry.toString());
+
                 // Clear query params and redirect to root
                 window.history.replaceState(null, null, '/');
                 return true;
@@ -87,14 +94,24 @@ class APSService {
 
     // Get access token (prioritizes 3-legged user token)
     async getAccessToken() {
-        // Check if we already have a valid token
-        if (this.accessToken && this.tokenExpiry && Date.now() < this.tokenExpiry) {
-            return this.accessToken;
+        // Return null if expired to force re-auth in logic, 
+        // but we'll use isTokenExpired for UI signaling
+        if (this.isTokenExpired()) {
+            return null;
         }
-
-        // For dashboard usage, we usually rely on the token already being present via handleCallback
-        // If not, we might need to fall back to 2-legged for public models, but here we assume user-auth
         return this.accessToken;
+    }
+
+    isTokenExpired() {
+        if (!this.accessToken || !this.tokenExpiry) return true;
+        return Date.now() >= this.tokenExpiry;
+    }
+
+    clearToken() {
+        this.accessToken = null;
+        this.tokenExpiry = null;
+        localStorage.removeItem('aps_access_token');
+        localStorage.removeItem('aps_token_expiry');
     }
 
     // --- Data Management API Methods ---

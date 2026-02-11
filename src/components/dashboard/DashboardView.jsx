@@ -13,6 +13,7 @@ import APSViewer from '../viewer/APSViewer';
 import AIChatBot from '../ai/AIChatBot';
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
+import ModelChecker from '../charts/ModelChecker';
 import exportUtils from '../../utils/exportUtils';
 import { analyticsService } from '../../services/analyticsService';
 import apsService from '../../services/apsService';
@@ -26,7 +27,8 @@ const componentTypes = [
     { type: 'line', component: LineChart },
     { type: 'kpi', component: KPICard },
     { type: 'table', component: DataTable },
-    { type: 'schedule', component: ScheduleVisual }
+    { type: 'schedule', component: ScheduleVisual },
+    { type: 'checker', component: ModelChecker }
 ];
 
 class ErrorBoundary extends React.Component {
@@ -66,6 +68,8 @@ const DashboardView = () => {
     const navigate = useNavigate();
     const [dashboard, setDashboard] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [pages, setPages] = useState([]);
+    const [activePageId, setActivePageId] = useState(null);
     const [viewer, setViewer] = useState(null);
     const [modelLoaded, setModelLoaded] = useState(false);
     const [globalModel, setGlobalModel] = useState(null);
@@ -88,6 +92,23 @@ const DashboardView = () => {
             const data = storageService.getDashboard(id);
             if (data) {
                 setDashboard(data);
+
+                // Initialize pages and active page
+                if (data.pages && data.pages.length > 0) {
+                    setPages(data.pages);
+                    setActivePageId(data.activePageId || data.pages[0].id);
+                } else {
+                    // Fallback for unexpected data state (though storageService migrates them)
+                    const fallbackPage = {
+                        id: 'default',
+                        name: 'Dashboard',
+                        components: data.components || [],
+                        layout: data.layout || []
+                    };
+                    setPages([fallbackPage]);
+                    setActivePageId('default');
+                }
+
                 // Handle both legacy (globalModel) and new (projectData.model) structures
                 const modelData = data.projectData?.model || data.globalModel;
 
@@ -263,6 +284,11 @@ const DashboardView = () => {
         }
     };
 
+    // Derived: current page's components and layout
+    const activePage = pages.find(p => p.id === activePageId) || pages[0];
+    const pageComponents = activePage?.components || [];
+    const pageLayout = activePage?.layout || [];
+
     const renderComponent = (comp) => {
         const componentObj = componentTypes.find(c => c.type === comp.type);
         if (!componentObj) return null;
@@ -290,6 +316,7 @@ const DashboardView = () => {
                     scopedDbIds={globalSync && currentSelection.length > 0 ? currentSelection : null}
                     globalSync={globalSync}
                     masterData={masterData}
+                    projectData={dashboard?.projectData}
                     availableProperties={availableProperties}
                     propertiesLoading={propertiesLoading}
                     timelineDate={timelineDate}
@@ -433,7 +460,7 @@ const DashboardView = () => {
         );
     }
 
-    if (!dashboard) {
+    if (!dashboard || pages.length === 0) {
         return (
             <div style={{ padding: '40px', textAlign: 'center', color: 'white' }}>
                 <h2>Dashboard Not Found</h2>
@@ -441,9 +468,6 @@ const DashboardView = () => {
             </div>
         );
     }
-
-    // Defensive check for layout
-    const layout = Array.isArray(dashboard.layout) ? dashboard.layout : [];
 
     return (
         <ErrorBoundary onBack={() => navigate(projectId ? `/project/${projectId}` : '/projects')}>
@@ -542,18 +566,36 @@ const DashboardView = () => {
                     </div>
                 </div>
 
+                {/* Page Navigation Tabs */}
+                {pages.length > 1 && (
+                    <div className="flex items-center gap-1 px-6 py-2 bg-[var(--color-bg-base)] border-b border-[var(--color-border)] overflow-x-auto no-scrollbar">
+                        {pages.map((page) => (
+                            <button
+                                key={page.id}
+                                onClick={() => setActivePageId(page.id)}
+                                className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${activePageId === page.id
+                                        ? 'bg-lime-500 text-black shadow-[0_0_15px_rgba(132,204,22,0.3)]'
+                                        : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-white border border-[var(--color-border)]'
+                                    }`}
+                            >
+                                {page.name}
+                            </button>
+                        ))}
+                    </div>
+                )}
+
                 {/* Grid Layout */}
                 <div ref={canvasRef} className="flex-1 relative overflow-auto p-6" id="dashboard-canvas">
                     <GridLayout
                         className="layout"
-                        layout={layout}
+                        layout={pageLayout}
                         cols={12}
                         rowHeight={30}
                         width={canvasWidth}
                         isDraggable={false}
                         isResizable={false}
                     >
-                        {dashboard.components.map(comp => (
+                        {pageComponents.map(comp => (
                             <div key={comp.id} className="border border-white/5 rounded-2xl overflow-hidden bg-white/5 backdrop-blur-sm shadow-xl">
                                 {renderComponent(comp)}
                             </div>

@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import FileExplorer from './FileExplorer';
 import apsService from '../../services/apsService';
+import AIRenderOverlay from './AIRenderOverlay';
+import { Sparkles, Camera } from 'lucide-react';
 
 const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse }) => {
     const viewerContainer = useRef(null);
     const [viewer, setViewer] = useState(null);
     const [error, setError] = useState(null);
+    const [showRenderOverlay, setShowRenderOverlay] = useState(false);
     const { title = '3D Model Viewer' } = config;
 
     // 1. Initialize Viewer once
@@ -97,6 +100,69 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
         setError(null);
     };
 
+    /**
+     * Captures the current viewer state as a base64 image
+     */
+    const handleCapture = async () => {
+        return new Promise((resolve, reject) => {
+            if (!viewer) {
+                return reject(new Error('Viewer is not initialized.'));
+            }
+
+            // Check if a model is loaded
+            if (!modelUrn || !viewer.model) {
+                return reject(new Error('No model is loaded. Please load a 3D model first.'));
+            }
+
+            console.log('[APSViewer] Initiating screenshot capture...');
+            const timeout = setTimeout(() => {
+                reject(new Error('Screenshot capture timed out. Please try again.'));
+            }, 8000);
+
+            try {
+                // Autodesk Forge Viewer's getScreenShot tool
+                viewer.getScreenShot(1024, 768, async (blobOrUrl) => {
+                    clearTimeout(timeout);
+                    if (!blobOrUrl) {
+                        return reject(new Error('Failed to capture viewer screenshot.'));
+                    }
+
+                    try {
+                        // Handle both Blob objects and Blob URL strings
+                        if (typeof blobOrUrl === 'string') {
+                            // It's a Blob URL - fetch it to get the actual blob
+                            console.log('[APSViewer] Got Blob URL, fetching data...');
+                            const response = await fetch(blobOrUrl);
+                            const blob = await response.blob();
+                            const reader = new FileReader();
+                            reader.onloadend = () => {
+                                console.log('[APSViewer] Screenshot captured successfully.');
+                                resolve(reader.result);
+                            };
+                            reader.onerror = () => reject(new Error('Failed to read screenshot data.'));
+                            reader.readAsDataURL(blob);
+                        } else {
+                            // It's a Blob object
+                            const reader = new FileReader();
+                            reader.onloadend = () => {
+                                console.log('[APSViewer] Screenshot captured successfully.');
+                                resolve(reader.result);
+                            };
+                            reader.onerror = () => reject(new Error('Failed to read screenshot data.'));
+                            reader.readAsDataURL(blobOrUrl);
+                        }
+                    } catch (e) {
+                        reject(new Error('Failed to process screenshot: ' + e.message));
+                    }
+                });
+            } catch (e) {
+                clearTimeout(timeout);
+                console.error('[APSViewer] Capture error:', e);
+                reject(new Error('Screenshot capture failed: ' + e.message));
+            }
+        });
+    };
+
     return (
         <>
             <motion.div
@@ -164,6 +230,20 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                                 >
                                     ⛶
                                 </motion.button>
+                                <motion.button
+                                    whileHover={{ scale: 1.1, backgroundColor: 'rgba(56, 189, 248, 0.2)' }}
+                                    whileTap={{ scale: 0.95 }}
+                                    onClick={() => setShowRenderOverlay(true)}
+                                    className="btn-icon"
+                                    title="Nano Bana AI Render"
+                                    style={{
+                                        color: 'var(--color-primary)',
+                                        border: '1px solid rgba(56, 189, 248, 0.3)',
+                                        background: 'rgba(56, 189, 248, 0.1)'
+                                    }}
+                                >
+                                    <Sparkles size={16} />
+                                </motion.button>
                             </>
                         )}
                     </div>
@@ -223,6 +303,16 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                             )}
                         </div>
                     )}
+
+                    <AnimatePresence>
+                        {showRenderOverlay && (
+                            <AIRenderOverlay
+                                isOpen={showRenderOverlay}
+                                onClose={() => setShowRenderOverlay(false)}
+                                onCapture={handleCapture}
+                            />
+                        )}
+                    </AnimatePresence>
                 </div>
 
                 {modelUrn && modelName && (

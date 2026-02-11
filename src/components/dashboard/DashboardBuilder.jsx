@@ -15,11 +15,12 @@ import AIChatBot from '../ai/AIChatBot';
 import FileExplorer from '../viewer/FileExplorer';
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
+import ModelChecker from '../charts/ModelChecker';
 import analyticsService from '../../services/analyticsService';
 import exportUtils from '../../utils/exportUtils';
 import * as XLSX from 'xlsx';
 import apsService from '../../services/apsService';
-import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, MessageSquare, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders } from 'lucide-react';
+import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, MessageSquare, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck } from 'lucide-react';
 import DataSourcesPanel from './DataSourcesPanel';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -38,7 +39,8 @@ const componentTypes = [
             endDateAttribute: 'End Date',
             playbackSpeed: 1
         }
-    }
+    },
+    { type: 'checker', icon: ShieldCheck, label: 'Model Health', component: ModelChecker, defaultSize: { w: 4, h: 6 } }
 ];
 
 class ErrorBoundary extends Component {
@@ -76,8 +78,30 @@ const DashboardBuilder = () => {
     const { theme } = useTheme();
     const [dashboardName, setDashboardName] = useState('New Dashboard');
     const [dashboardDescription, setDashboardDescription] = useState('');
-    const [layout, setLayout] = useState([]);
-    const [components, setComponents] = useState([]);
+
+    // Multi-page state
+    const [pages, setPages] = useState([]);
+    const [activePageId, setActivePageId] = useState(null);
+    const [renamingPageId, setRenamingPageId] = useState(null);
+    const [renamingPageName, setRenamingPageName] = useState('');
+
+    // Derived: current page's components and layout
+    const activePage = pages.find(p => p.id === activePageId) || pages[0];
+    const components = activePage?.components || [];
+    const layout = activePage?.layout || [];
+
+    // Helpers to set components/layout on the ACTIVE page
+    const setComponents = (newComps) => {
+        setPages(prev => prev.map(p =>
+            p.id === activePageId ? { ...p, components: typeof newComps === 'function' ? newComps(p.components) : newComps } : p
+        ));
+    };
+    const setLayout = (newLayout) => {
+        setPages(prev => prev.map(p =>
+            p.id === activePageId ? { ...p, layout: typeof newLayout === 'function' ? newLayout(p.layout) : newLayout } : p
+        ));
+    };
+
     const [projectData, setProjectData] = useState({ model: null, sources: {} });
     const [showFileExplorer, setShowFileExplorer] = useState(false);
     const [fileExplorerTarget, setFileExplorerTarget] = useState('viewer');
@@ -122,33 +146,34 @@ const DashboardBuilder = () => {
                 if (dashboard) {
                     setDashboardName(dashboard.name);
                     setDashboardDescription(dashboard.description || '');
-                    setComponents(dashboard.components || []);
-                    setLayout(dashboard.layout || []);
+                    // Load pages (auto-migrated by storageService)
+                    const loadedPages = dashboard.pages || [];
+                    setPages(loadedPages);
+                    setActivePageId(dashboard.activePageId || loadedPages[0]?.id);
                     setProjectData(dashboard.projectData || { model: dashboard.globalModel || null, sources: {} });
-                    console.log('[DashboardBuilder] State updated with dashboard data.');
+                    console.log('[DashboardBuilder] State updated with dashboard data. Pages:', loadedPages.length);
                 } else {
                     console.error('[DashboardBuilder] Dashboard not found for ID:', id);
-                    // Optional: navigate to overview or show error state
                 }
             } catch (err) {
                 console.error("Error loading dashboard for edit:", err);
             }
         } else {
-            // NEW DASHBOARD: Initialize with a default 3D Viewer
+            // NEW DASHBOARD: Initialize with a default page containing a 3D Viewer
             console.log('[DashboardBuilder] No ID provided. Initializing new dashboard.');
             const defaultViewer = {
                 id: `viewer-${Date.now()}`,
                 type: 'viewer',
                 config: { title: '3D Viewer' }
             };
-            setComponents([defaultViewer]);
-            setLayout([{
-                i: defaultViewer.id,
-                x: 0,
-                y: 0,
-                w: 6,
-                h: 4
-            }]);
+            const defaultPage = {
+                id: `page-${Date.now()}`,
+                name: 'Page 1',
+                components: [defaultViewer],
+                layout: [{ i: defaultViewer.id, x: 0, y: 0, w: 6, h: 4 }]
+            };
+            setPages([defaultPage]);
+            setActivePageId(defaultPage.id);
         }
 
         const handleFullScreenChange = () => {
@@ -257,14 +282,42 @@ const DashboardBuilder = () => {
             projectId,
             name: dashboardName,
             description: dashboardDescription,
-            components,
-            layout,
+            pages,
+            activePageId,
             projectData,
             thumbnail: projectData.model ? '🏗️' : (components.find(c => c.type === 'viewer') ? '🏗️' : '📊')
         };
 
         storageService.saveDashboard(dashboard);
         navigate(projectId ? `/project/${projectId}` : '/projects');
+    };
+
+    // --- Page Management ---
+    const addPage = () => {
+        const newPage = {
+            id: `page-${Date.now()}`,
+            name: `Page ${pages.length + 1}`,
+            components: [],
+            layout: []
+        };
+        setPages(prev => [...prev, newPage]);
+        setActivePageId(newPage.id);
+    };
+
+    const deletePage = (pageId) => {
+        if (pages.length <= 1) return; // Don't delete the last page
+        const newPages = pages.filter(p => p.id !== pageId);
+        setPages(newPages);
+        if (activePageId === pageId) {
+            setActivePageId(newPages[0].id);
+        }
+    };
+
+    const renamePage = (pageId, newName) => {
+        setPages(prev => prev.map(p =>
+            p.id === pageId ? { ...p, name: newName } : p
+        ));
+        setRenamingPageId(null);
     };
 
 
@@ -469,6 +522,7 @@ const DashboardBuilder = () => {
                     scopedDbIds={globalSync && currentSelection.length > 0 ? currentSelection : null}
                     globalSync={globalSync}
                     timelineDate={timelineDate}
+                    projectData={projectData}
                     onTimelineDateChange={setTimelineDate}
                     updateComponentConfig={updateComponentConfig}
                 />
@@ -547,6 +601,16 @@ const DashboardBuilder = () => {
                     if (src.mapping?.modelKey) modelPropsToFetch.push(src.mapping.modelKey);
                 });
                 modelPropsToFetch = [...new Set(modelPropsToFetch)]; // Dedupe
+            }
+
+            // 2b. Run Model Audit (Populates virtual properties)
+            if (updatedProjectData.validationRules && updatedProjectData.validationRules.length > 0) {
+                console.log('[Builder] Running Model Audit for virtual property injection...');
+                try {
+                    await analyticsService.runModelAudit(targetViewer, updatedProjectData.validationRules);
+                } catch (auditErr) {
+                    console.error('[Builder] Model Audit failed during refresh:', auditErr);
+                }
             }
 
             // 3. Fetch Master Data
@@ -661,10 +725,8 @@ const DashboardBuilder = () => {
                 isDirty: false // Reset global project dirty flag (used for calcs)
             }));
 
-            // 5. Re-fetch Property List for UI (if needed, but schema is now source of truth)
-            if (!projectData.schemaConfig) {
-                await fetchProperties(targetViewer);
-            }
+            // 5. Re-fetch Property List for UI (ensure new virtual props are discovered)
+            await fetchProperties(targetViewer);
 
         } catch (error) {
             console.error('[Builder] Error during Save & Merge:', error);
@@ -1131,6 +1193,115 @@ const DashboardBuilder = () => {
                                         </GridLayout>
                                     )}
                                 </div>
+
+                                {/* Bottom Page Tabs (Excel-style) */}
+                                <div style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: '2px',
+                                    padding: '0 40px',
+                                    height: '36px',
+                                    background: 'var(--color-bg-base)',
+                                    borderTop: '1px solid var(--color-border)',
+                                    flexShrink: 0,
+                                    overflow: 'hidden'
+                                }}>
+                                    {pages.map((page) => (
+                                        <div
+                                            key={page.id}
+                                            onClick={() => setActivePageId(page.id)}
+                                            onDoubleClick={() => {
+                                                setRenamingPageId(page.id);
+                                                setRenamingPageName(page.name);
+                                            }}
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '6px',
+                                                padding: '0 12px',
+                                                height: '100%',
+                                                cursor: 'pointer',
+                                                fontSize: '12px',
+                                                fontWeight: activePageId === page.id ? '600' : '400',
+                                                color: activePageId === page.id ? 'var(--color-text-base)' : 'var(--color-text-muted)',
+                                                borderBottom: activePageId === page.id ? '2px solid var(--color-primary)' : '2px solid transparent',
+                                                background: activePageId === page.id ? 'var(--color-bg-elevated)' : 'transparent',
+                                                transition: 'all 0.15s ease',
+                                                whiteSpace: 'nowrap',
+                                                userSelect: 'none'
+                                            }}
+                                        >
+                                            {renamingPageId === page.id ? (
+                                                <input
+                                                    autoFocus
+                                                    value={renamingPageName}
+                                                    onChange={(e) => setRenamingPageName(e.target.value)}
+                                                    onBlur={() => renamePage(page.id, renamingPageName)}
+                                                    onKeyDown={(e) => {
+                                                        if (e.key === 'Enter') renamePage(page.id, renamingPageName);
+                                                        if (e.key === 'Escape') setRenamingPageId(null);
+                                                    }}
+                                                    onClick={(e) => e.stopPropagation()}
+                                                    style={{
+                                                        background: 'var(--color-bg-base)',
+                                                        border: '1px solid var(--color-primary)',
+                                                        borderRadius: '3px',
+                                                        color: 'var(--color-text-base)',
+                                                        fontSize: '12px',
+                                                        padding: '2px 6px',
+                                                        width: '100px',
+                                                        outline: 'none'
+                                                    }}
+                                                />
+                                            ) : (
+                                                <span>{page.name}</span>
+                                            )}
+                                            {pages.length > 1 && activePageId === page.id && renamingPageId !== page.id && (
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        deletePage(page.id);
+                                                    }}
+                                                    style={{
+                                                        background: 'none',
+                                                        border: 'none',
+                                                        cursor: 'pointer',
+                                                        color: 'var(--color-text-muted)',
+                                                        padding: '2px',
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        borderRadius: '3px'
+                                                    }}
+                                                    className="hover:text-red-400 hover:bg-red-500/10"
+                                                    title="Delete page"
+                                                >
+                                                    <X size={12} />
+                                                </button>
+                                            )}
+                                        </div>
+                                    ))}
+                                    <button
+                                        onClick={addPage}
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            width: '28px',
+                                            height: '28px',
+                                            borderRadius: 'var(--radius-sm)',
+                                            background: 'none',
+                                            border: '1px dashed var(--color-border)',
+                                            cursor: 'pointer',
+                                            color: 'var(--color-text-muted)',
+                                            transition: 'all 0.15s ease',
+                                            flexShrink: 0
+                                        }}
+                                        className="hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-elevated)]"
+                                        title="Add new page"
+                                    >
+                                        <Plus size={14} />
+                                    </button>
+                                </div>
                             </div>
 
                             {/* Right Sidebar (Settings) */}
@@ -1376,6 +1547,30 @@ const DashboardBuilder = () => {
                                                                     )}
                                                                 </div>
                                                             )}
+                                                            {/* Model Checker Settings: Display Mode */}
+                                                            {components.find(c => c.id === selectedComponentId)?.type === 'checker' && (
+                                                                <div className="flex flex-col gap-4">
+                                                                    <div>
+                                                                        <label style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: '8px' }}>DISPLAY MODE</label>
+                                                                        <div className="flex bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-md p-1">
+                                                                            {['list', 'tile'].map(mode => {
+                                                                                const currentMode = components.find(c => c.id === selectedComponentId)?.config.displayMode || 'list';
+                                                                                const isActive = currentMode === mode;
+                                                                                return (
+                                                                                    <button
+                                                                                        key={mode}
+                                                                                        onClick={() => updateComponentConfig(selectedComponentId, { displayMode: mode })}
+                                                                                        className={`flex-1 py-1.5 text-xs font-semibold rounded uppercase tracking-wider transition-all ${isActive ? 'bg-[var(--color-primary)] text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)]'}`}
+                                                                                    >
+                                                                                        {mode}
+                                                                                    </button>
+                                                                                );
+                                                                            })}
+                                                                        </div>
+                                                                    </div>
+                                                                </div>
+                                                            )}
+
                                                             {/* Add more setting controls as needed based on old logic */}
                                                             <div>
                                                                 <label style={{ fontSize: '0.75rem', color: 'var(--color-text-muted)', display: 'block', marginBottom: '8px' }}>DISPLAY FORMAT</label>

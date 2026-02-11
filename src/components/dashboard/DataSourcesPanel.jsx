@@ -9,7 +9,8 @@ import { useTheme } from '../../context/ThemeContext';
 import {
     Box, Calendar, DollarSign, Leaf, Calculator, Eye, AlertTriangle, CheckSquare,
     Database, Save, X, Info, Trash2, Plus, RefreshCw, Inbox, FileSpreadsheet, Search,
-    CheckCircle2, XCircle, TableProperties
+    CheckCircle2, XCircle, TableProperties, FileUp, Library, Ghost, Download, Layers,
+    ChevronDown, Square
 } from 'lucide-react';
 import SchemaTable from './SchemaTable';
 
@@ -24,6 +25,338 @@ const TABS = [
     { id: 'clash', label: 'Clash', icon: AlertTriangle },
     { id: 'checker', label: 'Model Checker', icon: CheckSquare }
 ];
+
+/**
+ * Simple multi-select dropdown for filter values
+ */
+const MultiSelectDropdown = ({ values, selectedValues, onToggle, loading }) => {
+    const [isOpen, setIsOpen] = useState(false);
+    const [search, setSearch] = useState('');
+    const containerRef = React.useRef(null);
+
+    useEffect(() => {
+        const handleClickOutside = (event) => {
+            if (containerRef.current && !containerRef.current.contains(event.target)) {
+                setIsOpen(false);
+            }
+        };
+        document.addEventListener('mousedown', handleClickOutside);
+        return () => document.removeEventListener('mousedown', handleClickOutside);
+    }, []);
+
+    const filtered = values.filter(v => String(v).toLowerCase().includes(search.toLowerCase()));
+    const safeSelected = Array.isArray(selectedValues) ? selectedValues : [];
+
+    return (
+        <div ref={containerRef} style={{ position: 'relative', width: '100%', zIndex: isOpen ? 50 : 1 }}>
+            <button
+                onClick={() => setIsOpen(!isOpen)}
+                style={{
+                    width: '100%',
+                    padding: '4px 8px',
+                    background: 'var(--color-bg-base)',
+                    border: '1px solid var(--color-border)',
+                    borderRadius: '3px',
+                    fontSize: '11px',
+                    color: 'var(--color-text-base)',
+                    textAlign: 'left',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    cursor: 'pointer',
+                    minHeight: '26px'
+                }}
+            >
+                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    {safeSelected.length === 0 ? 'Select values...' : `${safeSelected.length} selected`}
+                </span>
+                <ChevronDown size={12} style={{ opacity: 0.5, transform: isOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
+            </button>
+
+            <AnimatePresence>
+                {isOpen && (
+                    <motion.div
+                        initial={{ opacity: 0, y: -4 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -4 }}
+                        style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 4px)',
+                            left: 0,
+                            right: 0,
+                            background: '#1a1c1e',
+                            border: '1px solid var(--color-border)',
+                            borderRadius: '4px',
+                            zIndex: 1000,
+                            boxShadow: '0 10px 25px rgba(0,0,0,0.5)',
+                            maxHeight: '250px',
+                            display: 'flex',
+                            flexDirection: 'column'
+                        }}
+                    >
+                        <div style={{ padding: '6px', borderBottom: '1px solid var(--color-border)' }}>
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                                placeholder="Search values..."
+                                style={{ width: '100%', padding: '4px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '3px', fontSize: '10px', color: 'var(--color-text-base)' }}
+                                onClick={(e) => e.stopPropagation()}
+                            />
+                        </div>
+                        <div style={{ overflowY: 'auto', flex: 1, padding: '4px' }}>
+                            {loading ? (
+                                <div style={{ padding: '10px', textAlign: 'center', fontSize: '10px', color: 'var(--color-text-muted)' }}>Loading...</div>
+                            ) : filtered.length === 0 ? (
+                                <div style={{ padding: '10px', textAlign: 'center', fontSize: '10px', color: 'var(--color-text-muted)' }}>No values found</div>
+                            ) : (
+                                filtered.map(v => {
+                                    const isSelected = safeSelected.includes(v);
+                                    return (
+                                        <div
+                                            key={v}
+                                            onClick={(e) => { e.stopPropagation(); onToggle(v); }}
+                                            style={{
+                                                padding: '6px 8px',
+                                                fontSize: '10px',
+                                                cursor: 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '8px',
+                                                background: isSelected ? 'rgba(var(--color-primary-rgb), 0.1)' : 'transparent',
+                                                color: isSelected ? 'var(--color-primary)' : 'var(--color-text-base)',
+                                                borderRadius: '2px'
+                                            }}
+                                            className="hover-highlight"
+                                        >
+                                            {isSelected ? <CheckSquare size={12} /> : <div style={{ width: 12, height: 12, border: '1px solid var(--color-border)', borderRadius: '2px' }} />}
+                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{v}</span>
+                                        </div>
+                                    );
+                                })
+                            )}
+                        </div>
+                        <div style={{ padding: '6px', borderTop: '1px solid var(--color-border)', display: 'flex', gap: '8px' }}>
+                            <button
+                                onClick={(e) => { e.stopPropagation(); setSearch(''); setIsOpen(false); }}
+                                style={{ flex: 1, padding: '4px', background: 'var(--color-primary)', color: '#000', border: 'none', borderRadius: '3px', fontSize: '10px', cursor: 'pointer', fontWeight: 'bold' }}
+                            >DONE</button>
+                        </div>
+                    </motion.div>
+                )}
+            </AnimatePresence>
+        </div>
+    );
+};
+
+/**
+ * Handles individual condition row with dynamic value fetching
+ */
+const FilterCondition = ({ cond, availableProperties, onUpdate, onRemove, viewer, masterData }) => {
+    const [values, setValues] = useState([]);
+    const [loading, setLoading] = useState(false);
+
+    useEffect(() => {
+        const isSelectionOp = cond.operator === 'equals' || cond.operator === 'not_equals';
+        if (isSelectionOp && cond.property) {
+            loadValues(cond.property);
+        }
+    }, [cond.operator, cond.property, viewer, masterData]);
+
+    const loadValues = async (propName) => {
+        setValues([]);
+        setLoading(true);
+        try {
+            if (masterData && masterData.length > 0) {
+                const vals = analyticsService.getUniqueValuesFromData(masterData, propName);
+                setValues(vals || []);
+            } else if (viewer) {
+                const vals = await analyticsService.getUniquePropertyValues(viewer, propName);
+                setValues(vals || []);
+            }
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const handleToggleValue = (val) => {
+        const currentSelected = Array.isArray(cond.value) ? cond.value : [];
+        const newSelected = currentSelected.includes(val)
+            ? currentSelected.filter(v => v !== val)
+            : [...currentSelected, val];
+        onUpdate({ value: newSelected });
+    };
+
+    return (
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(120px, 1fr) 100px minmax(150px, 1.2fr) 24px', gap: '8px', alignItems: 'center', overflow: 'visible' }}>
+            <select
+                value={cond.property}
+                onChange={(e) => onUpdate({ property: e.target.value, value: [] })}
+                style={{ padding: '4px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '3px', fontSize: '11px', color: 'var(--color-text-base)' }}
+            >
+                {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
+
+            <select
+                value={cond.operator}
+                onChange={(e) => {
+                    const newOp = e.target.value;
+                    const isSelection = newOp === 'equals' || newOp === 'not_equals';
+                    onUpdate({ operator: newOp, value: isSelection ? [] : '' });
+                }}
+                style={{ padding: '4px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '3px', fontSize: '11px', color: 'var(--color-text-base)' }}
+            >
+                <option value="exists">Exists</option>
+                <option value="equals">Property</option>
+                <option value="not_equals">≠ Property</option>
+                <option value="regex">Regex</option>
+            </select>
+
+            {cond.operator === 'exists' ? (
+                <div style={{ fontSize: '10px', color: 'var(--color-text-subdued)', opacity: 0.5 }}>[Check for non-empty]</div>
+            ) : (cond.operator === 'equals' || cond.operator === 'not_equals') ? (
+                <MultiSelectDropdown
+                    values={values}
+                    selectedValues={cond.value}
+                    onToggle={handleToggleValue}
+                    loading={loading}
+                />
+            ) : (
+                <input
+                    type="text"
+                    value={cond.value}
+                    placeholder="Regex pattern..."
+                    onChange={(e) => onUpdate({ value: e.target.value })}
+                    style={{ padding: '4px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '3px', fontSize: '11px', color: 'var(--color-text-base)' }}
+                />
+            )}
+
+            <button
+                onClick={onRemove}
+                style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+                <X size={14} />
+            </button>
+        </div>
+    );
+};
+
+/**
+ * Handles nested And/Or filter logic for Model Checker rules
+ */
+const FilterGroup = ({ group, availableProperties, onUpdate, viewer, masterData, depth = 0 }) => {
+    const { logic = 'and', conditions = [] } = group;
+
+    const handleUpdateCondition = (index, updates) => {
+        const newConditions = [...conditions];
+        newConditions[index] = { ...newConditions[index], ...updates };
+        onUpdate({ ...group, conditions: newConditions });
+    };
+
+    const handleAddCondition = () => {
+        onUpdate({
+            ...group,
+            conditions: [...conditions, { property: availableProperties[0] || 'Category', operator: 'equals', value: '' }]
+        });
+    };
+
+    const handleAddGroup = () => {
+        onUpdate({
+            ...group,
+            conditions: [...conditions, { logic: 'and', conditions: [] }]
+        });
+    };
+
+    const handleRemoveCondition = (index) => {
+        const newConditions = conditions.filter((_, i) => i !== index);
+        onUpdate({ ...group, conditions: newConditions });
+    };
+
+    const handleToggleLogic = () => {
+        onUpdate({ ...group, logic: logic === 'and' ? 'or' : 'and' });
+    };
+
+    return (
+        <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+            padding: '10px',
+            background: depth > 0 ? 'rgba(255, 255, 255, 0.03)' : 'transparent',
+            borderLeft: depth > 0 ? '2px solid var(--color-primary)' : 'none',
+            borderRadius: '4px',
+            marginTop: depth > 0 ? '4px' : '0',
+            overflow: 'visible',
+            position: 'relative'
+        }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                <div style={{ display: 'flex', background: 'var(--color-bg-base)', borderRadius: '4px', padding: '2px' }}>
+                    <button
+                        onClick={handleToggleLogic}
+                        style={{ padding: '2px 8px', fontSize: '10px', background: logic === 'and' ? 'var(--color-primary)' : 'transparent', color: logic === 'and' ? '#000' : 'var(--color-text-subdued)', border: 'none', borderRadius: '2px', cursor: 'pointer' }}
+                    >AND</button>
+                    <button
+                        onClick={handleToggleLogic}
+                        style={{ padding: '2px 8px', fontSize: '10px', background: logic === 'or' ? 'var(--color-primary)' : 'transparent', color: logic === 'or' ? '#000' : 'var(--color-text-subdued)', border: 'none', borderRadius: '2px', cursor: 'pointer' }}
+                    >OR</button>
+                </div>
+
+                <div style={{ display: 'flex', gap: '6px' }}>
+                    <button onClick={handleAddCondition} className="btn-icon" title="Add Condition" style={{ color: 'var(--color-primary)' }}>
+                        <Plus size={12} />
+                    </button>
+                    <button onClick={handleAddGroup} className="btn-icon" title="Add Group" style={{ color: 'var(--color-secondary)' }}>
+                        <Layers size={12} />
+                    </button>
+                </div>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                {conditions.map((cond, idx) => (
+                    <div key={idx}>
+                        {cond.logic ? (
+                            // Sub-group
+                            <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                                <div style={{ flex: 1 }}>
+                                    <FilterGroup
+                                        group={cond}
+                                        availableProperties={availableProperties}
+                                        onUpdate={(newSubGroup) => handleUpdateCondition(idx, newSubGroup)}
+                                        viewer={viewer}
+                                        masterData={masterData}
+                                        depth={depth + 1}
+                                    />
+                                </div>
+                                <button
+                                    onClick={() => handleRemoveCondition(idx)}
+                                    style={{ background: 'transparent', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '10px 0' }}
+                                >
+                                    <X size={14} />
+                                </button>
+                            </div>
+                        ) : (
+                            // Leaf Condition
+                            <FilterCondition
+                                cond={cond}
+                                availableProperties={availableProperties}
+                                onUpdate={(updates) => handleUpdateCondition(idx, updates)}
+                                onRemove={() => handleRemoveCondition(idx)}
+                                viewer={viewer}
+                                masterData={masterData}
+                            />
+                        )}
+                    </div>
+                ))}
+                {conditions.length === 0 && (
+                    <div style={{ fontSize: '10px', color: 'var(--color-text-subdued)', fontStyle: 'italic', textAlign: 'center', padding: '10px' }}>
+                        No conditions defined. Rule will apply to all elements.
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+};
+
 
 const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onPropertiesLoaded, hasViewerComponent, onRefreshAll, isRefreshing, availableProperties, isCollapsed, masterData, modelLoaded }) => {
     const { theme } = useTheme();
@@ -595,6 +928,245 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                         }}
                                     >
                                         Add Calculation
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ) : activeTab === 'checker' ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                            <div style={{ padding: '16px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
+                                <div style={{ fontSize: '14px', fontWeight: '600', color: '#93c5fd', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <CheckSquare className="w-5 h-5" /> Model Health Rules
+                                </div>
+                                <div style={{ fontSize: '12px', color: '#bfdbfe', lineHeight: '1.5' }}>
+                                    Define rules to validate model quality. "Existence" checks if a property has a value. "Regex" validates the value pattern (e.g., naming standards).
+                                </div>
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <h4 style={{ margin: 0, fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)' }}>Active Rules</h4>
+                                <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button
+                                        onClick={() => {
+                                            const rules = projectData.validationRules || [];
+                                            const blob = new Blob([JSON.stringify(rules, null, 2)], { type: 'application/json' });
+                                            const url = URL.createObjectURL(blob);
+                                            const a = document.createElement('a');
+                                            a.href = url;
+                                            a.download = `validation-rules-${Date.now()}.json`;
+                                            a.click();
+                                            URL.revokeObjectURL(url);
+                                        }}
+                                        className="btn btn-secondary btn-sm"
+                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                                    >
+                                        <Download size={14} /> Export JSON
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            const input = document.createElement('input');
+                                            input.type = 'file';
+                                            input.accept = '.json';
+                                            input.onchange = async (e) => {
+                                                const file = e.target.files[0];
+                                                const reader = new FileReader();
+                                                reader.onload = (event) => {
+                                                    try {
+                                                        const rules = JSON.parse(event.target.result);
+                                                        if (Array.isArray(rules)) {
+                                                            const sanitizedRules = rules.map(r => ({
+                                                                ...r,
+                                                                id: r.id || Date.now() + Math.random(),
+                                                                filters: r.filters || { logic: 'and', conditions: [] },
+                                                                showFilters: false
+                                                            }));
+                                                            onUpdateProjectData({
+                                                                ...projectData,
+                                                                validationRules: [...(projectData.validationRules || []), ...sanitizedRules],
+                                                                isDirty: true
+                                                            });
+                                                        }
+                                                    } catch (err) { alert("Invalid JSON file"); }
+                                                };
+                                                reader.readAsText(file);
+                                            };
+                                            input.click();
+                                        }}
+                                        className="btn btn-secondary btn-sm"
+                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                                    >
+                                        <FileUp size={14} /> Import JSON
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            const library = [
+                                                { id: Date.now(), property: 'Level', operator: 'exists', value: '', description: 'Check if Level is assigned' },
+                                                { id: Date.now() + 1, property: 'Mark', operator: 'regex', value: '^[A-Z]{2}-\\d{3}$', description: 'Standard Mark Pattern (XX-000)' },
+                                                { id: Date.now() + 2, property: 'OmniClass Number', operator: 'exists', value: '', description: 'Check for Classification' }
+                                            ];
+                                            onUpdateProjectData({
+                                                ...projectData,
+                                                validationRules: [...(projectData.validationRules || []), ...library],
+                                                isDirty: true
+                                            });
+                                        }}
+                                        className="btn btn-secondary btn-sm"
+                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                                    >
+                                        <Library size={14} /> Load Library
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* Rules List */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                                {(!projectData.validationRules || projectData.validationRules.length === 0) && (
+                                    <div style={{ textAlign: 'center', padding: '40px', background: 'var(--color-bg-base)', borderRadius: '8px', border: '1px dashed var(--color-border)' }}>
+                                        <Ghost className="w-8 h-8 opacity-20 mx-auto mb-3" />
+                                        <div style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>No rules defined yet. Add one below to start auditing.</div>
+                                    </div>
+                                )}
+                                {(projectData.validationRules || []).map((rule) => (
+                                    <div key={rule.id} style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        background: 'var(--color-bg-base)',
+                                        borderRadius: '6px',
+                                        border: '1px solid var(--color-border)',
+                                        overflow: 'visible',
+                                        zIndex: rule.showFilters ? 50 : 1,
+                                        position: 'relative'
+                                    }}>
+                                        <div style={{
+                                            display: 'grid',
+                                            gridTemplateColumns: '1fr 120px 1fr 120px',
+                                            gap: '12px',
+                                            alignItems: 'center',
+                                            padding: '12px',
+                                            borderBottom: rule.showFilters ? '1px solid var(--color-border)' : 'none'
+                                        }}>
+                                            <div style={{ fontSize: '12px', fontWeight: '600' }}>{rule.property}</div>
+                                            <div style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--color-primary)' }}>{rule.operator}</div>
+                                            <div style={{ fontSize: '11px', fontFamily: 'monospace', opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis' }}>{rule.value || '-'}</div>
+                                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                                                <button
+                                                    onClick={() => {
+                                                        const updated = projectData.validationRules.map(r =>
+                                                            r.id === rule.id ? { ...r, showFilters: !r.showFilters } : r
+                                                        );
+                                                        onUpdateProjectData({ ...projectData, validationRules: updated });
+                                                    }}
+                                                    className={`btn-icon ${rule.filters?.conditions?.length > 0 ? 'text-primary' : 'text-subdued'}`}
+                                                    title="Manage Filters"
+                                                >
+                                                    <Search size={14} />
+                                                    {rule.filters?.conditions?.length > 0 && <span style={{ fontSize: '9px', marginLeft: '2px' }}>{rule.filters.conditions.length}</span>}
+                                                </button>
+                                                <button
+                                                    onClick={() => {
+                                                        const updated = projectData.validationRules.filter(r => r.id !== rule.id);
+                                                        onUpdateProjectData({ ...projectData, validationRules: updated, isDirty: true });
+                                                    }}
+                                                    className="btn-icon text-red-400 hover:bg-red-400/10"
+                                                >
+                                                    <Trash2 size={14} />
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        {/* Filter Editor Section */}
+                                        {rule.showFilters && (
+                                            <div style={{
+                                                padding: '12px',
+                                                background: 'rgba(0,0,0,0.15)',
+                                                borderTop: '0px solid var(--color-border)',
+                                                overflow: 'visible',
+                                                position: 'relative',
+                                                zIndex: 10
+                                            }}>
+                                                <div style={{ fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--color-primary)', marginBottom: '10px' }}>
+                                                    Rule Pre-Filters (Grouping Support)
+                                                </div>
+
+                                                <FilterGroup
+                                                    group={rule.filters || { logic: 'and', conditions: [] }}
+                                                    availableProperties={availableProperties}
+                                                    viewer={viewer}
+                                                    masterData={masterData}
+                                                    onUpdate={(newGroup) => {
+                                                        const updated = projectData.validationRules.map(r =>
+                                                            r.id === rule.id ? { ...r, filters: newGroup } : r
+                                                        );
+                                                        onUpdateProjectData({ ...projectData, validationRules: updated });
+                                                    }}
+                                                />
+                                            </div>
+                                        )}
+                                    </div>
+                                ))}
+                            </div>
+
+                            {/* Add New Rule Form */}
+                            <div style={{ padding: '20px', background: 'var(--color-bg-base)', borderRadius: '8px', border: '1px solid var(--color-border)', marginTop: '10px' }}>
+                                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '16px', color: 'var(--color-text-base)' }}>ADD NEW RULE</div>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
+                                    <div>
+                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>PROPERTY NAME</label>
+                                        <select
+                                            id="rule-property"
+                                            style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '12px' }}
+                                        >
+                                            <option value="">Select...</option>
+                                            {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>TEST TYPE</label>
+                                        <select
+                                            id="rule-operator"
+                                            style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '12px' }}
+                                        >
+                                            <option value="exists">Property Exists</option>
+                                            <option value="regex">Regex Match</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>VALUE / PATTERN</label>
+                                        <input
+                                            id="rule-value"
+                                            type="text"
+                                            placeholder="e.g. ^ST-.*"
+                                            style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '12px' }}
+                                        />
+                                    </div>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                    <button
+                                        onClick={() => {
+                                            const prop = document.getElementById('rule-property').value;
+                                            const op = document.getElementById('rule-operator').value;
+                                            const val = document.getElementById('rule-value').value;
+                                            if (!prop) return alert("Select a property");
+
+                                            const newRule = {
+                                                id: Date.now(),
+                                                property: prop,
+                                                operator: op,
+                                                value: val,
+                                                filters: { logic: 'and', conditions: [] },
+                                                showFilters: false
+                                            };
+                                            onUpdateProjectData({
+                                                ...projectData,
+                                                validationRules: [...(projectData.validationRules || []), newRule],
+                                                isDirty: true
+                                            });
+                                            document.getElementById('rule-value').value = '';
+                                        }}
+                                        className="btn btn-primary"
+                                        style={{ padding: '8px 24px', fontSize: '12px' }}
+                                    >
+                                        Add Rule
                                     </button>
                                 </div>
                             </div>

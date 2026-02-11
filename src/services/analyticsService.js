@@ -6,6 +6,7 @@ import apsService from './apsService';
 class AnalyticsService {
     constructor() {
         this.apsService = apsService;
+        this.lastAuditResult = null;
     }
 
     /**
@@ -602,7 +603,14 @@ class AnalyticsService {
             });
         }
 
-        // 4. Merge and Sort
+        // 4. Add Audit Virtual Properties
+        if (this.lastAuditResult && this.lastAuditResult.results) {
+            this.lastAuditResult.results.forEach(rule => {
+                externalProps.add(`[Audit] ${rule.property} (${rule.operator === 'exists' ? 'Exists' : 'Regex'})`);
+            });
+        }
+
+        // 5. Merge and Sort
         const combined = new Set([...modelProps, ...externalProps]);
         return Array.from(combined).sort();
     }
@@ -699,6 +707,15 @@ class AnalyticsService {
                         // Store by DisplayName (e.g. "Category", "Material")
                         dataObject[p.displayName] = p.displayValue;
                     });
+
+                    // Inject Audit Results (Virtual Properties)
+                    if (this.lastAuditResult && this.lastAuditResult.results) {
+                        this.lastAuditResult.results.forEach(rule => {
+                            const key = `[Audit] ${rule.property} (${rule.operator === 'exists' ? 'Exists' : 'Regex'})`;
+                            const isPassing = rule.passingDbIds.includes(res.dbId);
+                            dataObject[key] = isPassing ? 'Pass' : 'Fail';
+                        });
+                    }
 
                     // Merge External Data
                     sourceConfigs.forEach(src => {
@@ -986,6 +1003,154 @@ class AnalyticsService {
         });
 
         return this.getTableData(aggregation, propertyNames);
+    }
+    /**
+     * Runs a health audit on the model based on provided validation rules.
+     * @param {Object} viewer - APS Viewer instance
+     * @param {Array} rules - Array of validation rules { property, operator, value }
+     * @returns {Promise<Object>} Audit results including pass rates and failing dbIds
+     */
+    async runModelAudit(viewer, rules) {
+        if (!viewer || !viewer.model || !rules || rules.length === 0) {
+            return { totalElements: 0, results: [], overallScore: 0 };
+        }
+
+        console.log(`[Analytics] Running audit with ${rules.length} rules...`);
+        const instanceTree = viewer.model.getInstanceTree();
+        if (!instanceTree) return { error: 'Instance tree not ready' };
+
+        const allDbIds = [];
+        instanceTree.enumNodeChildren(instanceTree.getRootId(), (dbId) => {
+            if (instanceTree.getChildCount(dbId) === 0) allDbIds.push(dbId);
+        }, true);
+
+        // Collect all target properties (rule properties + filter properties from nested groups)
+        const ruleProperties = rules.map(r => r.property);
+        const filterProperties = [];
+        const collectFilterProps = (group) => {
+            if (!group || !group.conditions) return;
+            group.conditions.forEach(c => {
+                if (c.logic) collectFilterProps(c);
+                else if (c.property) filterProperties.push(c.property);
+            });
+        };
+        rules.forEach(r => collectFilterProps(r.filters));
+        const targetProperties = [...new Set([...ruleProperties, ...filterProperties])];
+
+        return new Promise((resolve) => {
+            viewer.model.getBulkProperties(allDbIds, targetProperties, (results) => {
+                // Helper for recursive filter matching
+                const evaluateFilterGroup = (elementProps, group) => {
+                    const { logic = 'and', conditions = [] } = group;
+                    if (conditions.length === 0) return true;
+
+                    const conditionMatchResults = conditions.map(cond => {
+                        if (cond.logic) {
+                            // Recursive call for nested group
+                            return evaluateFilterGroup(elementProps, cond);
+                        } else {
+                            // Leaf condition evaluation
+                            const prop = elementProps.find(p => p.displayName === cond.property);
+                            const val = prop ? prop.displayValue : null;
+
+                            const sVal = String(val || '').trim();
+                            const targetVal = cond.value;
+
+                            if (cond.operator === 'exists') {
+                                return val !== null && val !== undefined && String(val).trim() !== '';
+                            } else if (cond.operator === 'regex') {
+                                try {
+                                    const cRegex = new RegExp(cond.value, 'i');
+                                    return cRegex.test(sVal);
+                                } catch (e) { return false; }
+                            } else if (cond.operator === 'equals') {
+                                if (Array.isArray(targetVal)) {
+                                    return targetVal.some(v => String(v).trim().toLowerCase() === sVal.toLowerCase());
+                                }
+                                return sVal.toLowerCase() === String(targetVal || '').trim().toLowerCase();
+                            } else if (cond.operator === 'not_equals') {
+                                if (Array.isArray(targetVal)) {
+                                    return !targetVal.some(v => String(v).trim().toLowerCase() === sVal.toLowerCase());
+                                }
+                                return sVal.toLowerCase() !== String(targetVal || '').trim().toLowerCase();
+                            }
+                            return true;
+                        }
+                    });
+
+                    return logic === 'and' ? conditionMatchResults.every(r => r === true) : conditionMatchResults.some(r => r === true);
+                };
+
+                const auditResults = rules.map(rule => {
+                    const failingDbIds = [];
+                    const passingDbIds = [];
+                    const ignoredDbIds = [];
+                    const regex = rule.operator === 'regex' ? new RegExp(rule.value) : null;
+
+                    results.forEach(res => {
+                        // 1. Evaluate Filters
+                        const isApplicable = evaluateFilterGroup(res.properties, rule.filters || { logic: 'and', conditions: [] });
+
+                        if (!isApplicable) {
+                            ignoredDbIds.push(res.dbId);
+                            return;
+                        }
+
+                        // 2. Perform Audit
+                        const prop = res.properties.find(p => p.displayName === rule.property);
+                        const val = prop ? prop.displayValue : null;
+                        let passed = false;
+
+                        if (rule.operator === 'exists') {
+                            passed = val !== null && val !== undefined && String(val).trim() !== '';
+                        } else if (rule.operator === 'regex') {
+                            passed = regex ? regex.test(String(val || '')) : true;
+                        }
+
+                        if (passed) {
+                            passingDbIds.push(res.dbId);
+                        } else {
+                            failingDbIds.push(res.dbId);
+                        }
+                    });
+
+                    const applicableCount = passingDbIds.length + failingDbIds.length;
+                    const passRate = applicableCount > 0 ? (passingDbIds.length / applicableCount) * 100 : 100;
+
+                    return {
+                        id: rule.id,
+                        property: rule.property,
+                        operator: rule.operator,
+                        value: rule.value,
+                        pass: passingDbIds.length,
+                        fail: failingDbIds.length,
+                        ignored: ignoredDbIds.length,
+                        passRate: Math.round(passRate),
+                        failingDbIds: failingDbIds,
+                        passingDbIds: passingDbIds,
+                        ignoredDbIds: ignoredDbIds
+                    };
+                });
+
+                const averagePassRate = auditResults.length > 0
+                    ? auditResults.reduce((acc, curr) => acc + curr.passRate, 0) / auditResults.length
+                    : 100;
+
+                const report = {
+                    timestamp: Date.now(),
+                    totalElements: allDbIds.length,
+                    results: auditResults,
+                    overallScore: Math.round(averagePassRate),
+                    allDbIds: allDbIds
+                };
+
+                this.lastAuditResult = report;
+                resolve(report);
+            }, (err) => {
+                console.error("[Analytics] Audit property fetch failed", err);
+                resolve({ error: 'Failed to fetch properties' });
+            });
+        });
     }
 }
 
