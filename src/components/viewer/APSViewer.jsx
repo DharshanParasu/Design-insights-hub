@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import FileExplorer from './FileExplorer';
 import apsService from '../../services/apsService';
 import AIRenderOverlay from './AIRenderOverlay';
+import RevitSyncPanel from './RevitSyncPanel';
 import { Sparkles, Camera } from 'lucide-react';
 
 const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse }) => {
@@ -302,6 +303,11 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                                 </div>
                             )}
                         </div>
+                    )}
+
+                    {/* Revit Bridge Sync Panel */}
+                    {viewer && modelUrn && (
+                        <RevitSyncPanel viewer={viewer} />
                     )}
 
                     <AnimatePresence>

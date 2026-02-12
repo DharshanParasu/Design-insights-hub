@@ -603,12 +603,7 @@ class AnalyticsService {
             });
         }
 
-        // 4. Add Audit Virtual Properties
-        if (this.lastAuditResult && this.lastAuditResult.results) {
-            this.lastAuditResult.results.forEach(rule => {
-                externalProps.add(`[Audit] ${rule.property} (${rule.operator === 'exists' ? 'Exists' : 'Regex'})`);
-            });
-        }
+        // 4. (Removed) Add Audit Virtual Properties logic
 
         // 5. Merge and Sort
         const combined = new Set([...modelProps, ...externalProps]);
@@ -708,14 +703,7 @@ class AnalyticsService {
                         dataObject[p.displayName] = p.displayValue;
                     });
 
-                    // Inject Audit Results (Virtual Properties)
-                    if (this.lastAuditResult && this.lastAuditResult.results) {
-                        this.lastAuditResult.results.forEach(rule => {
-                            const key = `[Audit] ${rule.property} (${rule.operator === 'exists' ? 'Exists' : 'Regex'})`;
-                            const isPassing = rule.passingDbIds.includes(res.dbId);
-                            dataObject[key] = isPassing ? 'Pass' : 'Fail';
-                        });
-                    }
+                    // (Removed) Inject Audit Results (Virtual Properties)
 
                     // Merge External Data
                     sourceConfigs.forEach(src => {

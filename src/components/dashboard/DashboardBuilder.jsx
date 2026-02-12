@@ -603,15 +603,7 @@ const DashboardBuilder = () => {
                 modelPropsToFetch = [...new Set(modelPropsToFetch)]; // Dedupe
             }
 
-            // 2b. Run Model Audit (Populates virtual properties)
-            if (updatedProjectData.validationRules && updatedProjectData.validationRules.length > 0) {
-                console.log('[Builder] Running Model Audit for virtual property injection...');
-                try {
-                    await analyticsService.runModelAudit(targetViewer, updatedProjectData.validationRules);
-                } catch (auditErr) {
-                    console.error('[Builder] Model Audit failed during refresh:', auditErr);
-                }
-            }
+            // 2b. (Removed) Run Model Audit was here - redundant as ModelChecker handles its own audit
 
             // 3. Fetch Master Data
             console.log('[Builder] Fetching master data with props:', modelPropsToFetch);

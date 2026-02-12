@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RevitAddIns>
+  <AddIn Type="Application">
+    <Name>ACC Analytical Hub Bridge</Name>
+    <Assembly>RevitBridge\RevitBridge.dll</Assembly>
+    <FullClassName>RevitBridge.App</FullClassName>
+    <AddInId>7F3E8A2B-1C4D-5E6F-9A0B-C1D2E3F4A5B6</AddInId>
+    <VendorId>Antigravity</VendorId>
+    <VendorDescription>ACC Analytical Hub - Revit Bridge</VendorDescription>
+  </AddIn>
+</RevitAddIns>
