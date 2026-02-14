@@ -20,7 +20,7 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
 
             // Allow custom callback URL, default to user preference or current origin
             const storedCallback = localStorage.getItem('custom_aps_callback_url');
-            setCallbackUrl(storedCallback || 'https://localhost:8080/auth/callback/');
+            setCallbackUrl(storedCallback || `${window.location.origin}/`);
         }
     }, [isOpen]);
 
@@ -36,8 +36,8 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
         const safeClientSecret = clientSecret.replace(/\s+/g, '');
         const safeCallback = callbackUrl.trim();
 
-        if (safeClientId.length > 32) {
-            alert('Your Client ID seems too long (standard is 32 characters). Please ensure you haven\'t accidentally pasted the Client Secret into the ID field.');
+        if (safeClientId.length > 128) {
+            alert(`Your Client ID seems too long (${safeClientId.length} chars). Standard IDs are 32 chars. Please ensure you haven't pasted the Client Secret into the ID field.`);
             return;
         }
 

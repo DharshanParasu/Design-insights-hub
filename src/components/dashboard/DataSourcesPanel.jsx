@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import ReactDOM from 'react-dom';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import * as XLSX from 'xlsx';
 import { motion, AnimatePresence } from 'framer-motion';
 import FileExplorer from '../viewer/FileExplorer';
@@ -743,7 +743,7 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                 <div style={{ width: '200px', background: 'var(--color-bg-base)', borderRight: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
                     {TABS.map(tab => {
                         const Icon = tab.icon;
-                        const source = projectData.sources[tab.id];
+                        const source = projectData?.sources?.[tab.id];
                         const status = source?.syncStatus;
                         const stats = source?.matchStats;
 
@@ -936,239 +936,245 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                             <div style={{ padding: '16px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
                                 <div style={{ fontSize: '14px', fontWeight: '600', color: '#93c5fd', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <CheckSquare className="w-5 h-5" /> Model Health Rules
+                                    <CheckSquare className="w-5 h-5" /> Model Health Rule Sets
                                 </div>
                                 <div style={{ fontSize: '12px', color: '#bfdbfe', lineHeight: '1.5' }}>
-                                    Define rules to validate model quality. "Existence" checks if a property has a value. "Regex" validates the value pattern (e.g., naming standards).
+                                    Group validation rules into Sets. Filtering at the Rule Set level allows you to target specific categories or systems for validation.
                                 </div>
                             </div>
 
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                <h4 style={{ margin: 0, fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)' }}>Active Rules</h4>
-                                <div style={{ display: 'flex', gap: '8px' }}>
-                                    <button
-                                        onClick={() => {
-                                            const rules = projectData.validationRules || [];
-                                            const blob = new Blob([JSON.stringify(rules, null, 2)], { type: 'application/json' });
-                                            const url = URL.createObjectURL(blob);
-                                            const a = document.createElement('a');
-                                            a.href = url;
-                                            a.download = `validation-rules-${Date.now()}.json`;
-                                            a.click();
-                                            URL.revokeObjectURL(url);
-                                        }}
-                                        className="btn btn-secondary btn-sm"
-                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-                                    >
-                                        <Download size={14} /> Export JSON
-                                    </button>
-                                    <button
-                                        onClick={() => {
-                                            const input = document.createElement('input');
-                                            input.type = 'file';
-                                            input.accept = '.json';
-                                            input.onchange = async (e) => {
-                                                const file = e.target.files[0];
-                                                const reader = new FileReader();
-                                                reader.onload = (event) => {
-                                                    try {
-                                                        const rules = JSON.parse(event.target.result);
-                                                        if (Array.isArray(rules)) {
-                                                            const sanitizedRules = rules.map(r => ({
-                                                                ...r,
-                                                                id: r.id || Date.now() + Math.random(),
-                                                                filters: r.filters || { logic: 'and', conditions: [] },
-                                                                showFilters: false
-                                                            }));
-                                                            onUpdateProjectData({
-                                                                ...projectData,
-                                                                validationRules: [...(projectData.validationRules || []), ...sanitizedRules],
-                                                                isDirty: true
-                                                            });
-                                                        }
-                                                    } catch (err) { alert("Invalid JSON file"); }
+                            {/* Rule Set Management */}
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <h4 style={{ margin: 0, fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)' }}>Rule Sets</h4>
+
+                                    {/* Auto-Migrate Button if Legacy Rules Exist but No Sets */}
+                                    {(!projectData.modelChecks || projectData.modelChecks.length === 0) && (projectData.validationRules && projectData.validationRules.length > 0) && (
+                                        <button
+                                            onClick={() => {
+                                                const legacySet = {
+                                                    id: 'legacy-set',
+                                                    name: 'Legacy Rules',
+                                                    description: 'Auto-migrated rules from previous version',
+                                                    enabled: true,
+                                                    filters: { logic: 'and', conditions: [] },
+                                                    rules: projectData.validationRules.map(r => ({ ...r, id: r.id || Date.now() + Math.random() }))
                                                 };
-                                                reader.readAsText(file);
-                                            };
-                                            input.click();
-                                        }}
-                                        className="btn btn-secondary btn-sm"
-                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
-                                    >
-                                        <FileUp size={14} /> Import JSON
-                                    </button>
+                                                onUpdateProjectData({
+                                                    ...projectData,
+                                                    modelChecks: [legacySet],
+                                                    isDirty: true
+                                                });
+                                            }}
+                                            className="btn btn-primary btn-sm"
+                                            style={{ marginRight: '8px', background: '#f59e0b', border: 'none', color: '#000' }}
+                                        >
+                                            <AlertTriangle size={14} style={{ marginRight: '4px' }} /> Migrate Legacy Rules
+                                        </button>
+                                    )}
+
                                     <button
                                         onClick={() => {
-                                            const library = [
-                                                { id: Date.now(), property: 'Level', operator: 'exists', value: '', description: 'Check if Level is assigned' },
-                                                { id: Date.now() + 1, property: 'Mark', operator: 'regex', value: '^[A-Z]{2}-\\d{3}$', description: 'Standard Mark Pattern (XX-000)' },
-                                                { id: Date.now() + 2, property: 'OmniClass Number', operator: 'exists', value: '', description: 'Check for Classification' }
-                                            ];
+                                            const newSet = {
+                                                id: Date.now(),
+                                                name: 'New Rule Set',
+                                                description: '',
+                                                enabled: true,
+                                                filters: { logic: 'and', conditions: [] },
+                                                rules: []
+                                            };
                                             onUpdateProjectData({
                                                 ...projectData,
-                                                validationRules: [...(projectData.validationRules || []), ...library],
+                                                modelChecks: [...(projectData.modelChecks || []), newSet],
                                                 isDirty: true
                                             });
                                         }}
-                                        className="btn btn-secondary btn-sm"
-                                        style={{ display: 'flex', alignItems: 'center', gap: '6px' }}
+                                        className="btn btn-primary btn-sm"
                                     >
-                                        <Library size={14} /> Load Library
+                                        <Plus size={14} style={{ marginRight: '4px' }} /> Create Rule Set
                                     </button>
                                 </div>
-                            </div>
 
-                            {/* Rules List */}
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                {(!projectData.validationRules || projectData.validationRules.length === 0) && (
+                                {(!projectData.modelChecks || projectData.modelChecks.length === 0) ? (
                                     <div style={{ textAlign: 'center', padding: '40px', background: 'var(--color-bg-base)', borderRadius: '8px', border: '1px dashed var(--color-border)' }}>
-                                        <Ghost className="w-8 h-8 opacity-20 mx-auto mb-3" />
-                                        <div style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>No rules defined yet. Add one below to start auditing.</div>
+                                        <Layers className="w-8 h-8 opacity-20 mx-auto mb-3" />
+                                        <div style={{ color: 'var(--color-text-muted)', fontSize: '13px' }}>No Rule Sets defined. Create one to start.</div>
                                     </div>
-                                )}
-                                {(projectData.validationRules || []).map((rule) => (
-                                    <div key={rule.id} style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        background: 'var(--color-bg-base)',
-                                        borderRadius: '6px',
-                                        border: '1px solid var(--color-border)',
-                                        overflow: 'visible',
-                                        zIndex: rule.showFilters ? 50 : 1,
-                                        position: 'relative'
-                                    }}>
-                                        <div style={{
-                                            display: 'grid',
-                                            gridTemplateColumns: '1fr 120px 1fr 120px',
-                                            gap: '12px',
-                                            alignItems: 'center',
-                                            padding: '12px',
-                                            borderBottom: rule.showFilters ? '1px solid var(--color-border)' : 'none'
+                                ) : (
+                                    (projectData.modelChecks || []).map((set) => (
+                                        <div key={set.id} style={{
+                                            background: 'var(--color-bg-base)',
+                                            borderRadius: '8px',
+                                            border: '1px solid var(--color-border)',
+                                            overflow: 'hidden',
+                                            marginBottom: '10px'
                                         }}>
-                                            <div style={{ fontSize: '12px', fontWeight: '600' }}>{rule.property}</div>
-                                            <div style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--color-primary)' }}>{rule.operator}</div>
-                                            <div style={{ fontSize: '11px', fontFamily: 'monospace', opacity: 0.8, overflow: 'hidden', textOverflow: 'ellipsis' }}>{rule.value || '-'}</div>
-                                            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
-                                                <button
-                                                    onClick={() => {
-                                                        const updated = projectData.validationRules.map(r =>
-                                                            r.id === rule.id ? { ...r, showFilters: !r.showFilters } : r
-                                                        );
-                                                        onUpdateProjectData({ ...projectData, validationRules: updated });
-                                                    }}
-                                                    className={`btn-icon ${rule.filters?.conditions?.length > 0 ? 'text-primary' : 'text-subdued'}`}
-                                                    title="Manage Filters"
-                                                >
-                                                    <Search size={14} />
-                                                    {rule.filters?.conditions?.length > 0 && <span style={{ fontSize: '9px', marginLeft: '2px' }}>{rule.filters.conditions.length}</span>}
-                                                </button>
-                                                <button
-                                                    onClick={() => {
-                                                        const updated = projectData.validationRules.filter(r => r.id !== rule.id);
-                                                        onUpdateProjectData({ ...projectData, validationRules: updated, isDirty: true });
-                                                    }}
-                                                    className="btn-icon text-red-400 hover:bg-red-400/10"
-                                                >
-                                                    <Trash2 size={14} />
-                                                </button>
-                                            </div>
-                                        </div>
-
-                                        {/* Filter Editor Section */}
-                                        {rule.showFilters && (
+                                            {/* Rule Set Header */}
                                             <div style={{
                                                 padding: '12px',
-                                                background: 'rgba(0,0,0,0.15)',
-                                                borderTop: '0px solid var(--color-border)',
-                                                overflow: 'visible',
-                                                position: 'relative',
-                                                zIndex: 10
-                                            }}>
-                                                <div style={{ fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--color-primary)', marginBottom: '10px' }}>
-                                                    Rule Pre-Filters (Grouping Support)
+                                                background: 'var(--color-bg-elevated)',
+                                                borderBottom: '1px solid var(--color-border)',
+                                                display: 'flex',
+                                                justifyContent: 'space-between',
+                                                alignItems: 'center',
+                                                cursor: 'pointer'
+                                            }}
+                                                onClick={() => {
+                                                    const updated = projectData.modelChecks.map(s => s.id === set.id ? { ...s, expanded: !s.expanded } : s);
+                                                    onUpdateProjectData({ ...projectData, modelChecks: updated });
+                                                }}
+                                            >
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                                                    {set.expanded ? <ChevronDown size={16} /> : <ChevronDown size={16} style={{ transform: 'rotate(-90deg)' }} />}
+                                                    <input
+                                                        type="text"
+                                                        value={set.name}
+                                                        onClick={(e) => e.stopPropagation()}
+                                                        onChange={(e) => {
+                                                            const updated = projectData.modelChecks.map(s => s.id === set.id ? { ...s, name: e.target.value } : s);
+                                                            onUpdateProjectData({ ...projectData, modelChecks: updated, isDirty: true });
+                                                        }}
+                                                        style={{ background: 'transparent', border: 'none', color: 'var(--color-text-base)', fontWeight: '700', fontSize: '14px', width: '200px' }}
+                                                    />
+                                                    <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>({set.rules?.length || 0} rules)</span>
                                                 </div>
-
-                                                <FilterGroup
-                                                    group={rule.filters || { logic: 'and', conditions: [] }}
-                                                    availableProperties={availableProperties}
-                                                    viewer={viewer}
-                                                    masterData={masterData}
-                                                    onUpdate={(newGroup) => {
-                                                        const updated = projectData.validationRules.map(r =>
-                                                            r.id === rule.id ? { ...r, filters: newGroup } : r
-                                                        );
-                                                        onUpdateProjectData({ ...projectData, validationRules: updated });
-                                                    }}
-                                                />
+                                                <div style={{ display: 'flex', gap: '8px' }}>
+                                                    <button
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            const updated = projectData.modelChecks.filter(s => s.id !== set.id);
+                                                            onUpdateProjectData({ ...projectData, modelChecks: updated, isDirty: true });
+                                                        }}
+                                                        className="btn-icon text-red-400 hover:bg-red-400/10"
+                                                    >
+                                                        <Trash2 size={14} />
+                                                    </button>
+                                                </div>
                                             </div>
-                                        )}
-                                    </div>
-                                ))}
-                            </div>
 
-                            {/* Add New Rule Form */}
-                            <div style={{ padding: '20px', background: 'var(--color-bg-base)', borderRadius: '8px', border: '1px solid var(--color-border)', marginTop: '10px' }}>
-                                <div style={{ fontSize: '12px', fontWeight: '700', marginBottom: '16px', color: 'var(--color-text-base)' }}>ADD NEW RULE</div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginBottom: '16px' }}>
-                                    <div>
-                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>PROPERTY NAME</label>
-                                        <select
-                                            id="rule-property"
-                                            style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '12px' }}
-                                        >
-                                            <option value="">Select...</option>
-                                            {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>TEST TYPE</label>
-                                        <select
-                                            id="rule-operator"
-                                            style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '12px' }}
-                                        >
-                                            <option value="exists">Property Exists</option>
-                                            <option value="regex">Regex Match</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>VALUE / PATTERN</label>
-                                        <input
-                                            id="rule-value"
-                                            type="text"
-                                            placeholder="e.g. ^ST-.*"
-                                            style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '12px' }}
-                                        />
-                                    </div>
-                                </div>
-                                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                                    <button
-                                        onClick={() => {
-                                            const prop = document.getElementById('rule-property').value;
-                                            const op = document.getElementById('rule-operator').value;
-                                            const val = document.getElementById('rule-value').value;
-                                            if (!prop) return alert("Select a property");
+                                            {/* Rule Set Content */}
+                                            <AnimatePresence>
+                                                {set.expanded && (
+                                                    <motion.div
+                                                        initial={{ height: 0 }}
+                                                        animate={{ height: 'auto' }}
+                                                        exit={{ height: 0 }}
+                                                        style={{ overflow: 'hidden' }}
+                                                    >
+                                                        <div style={{ padding: '16px' }}>
+                                                            {/* Set-Level Filters */}
+                                                            <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(50, 50, 50, 0.3)', borderRadius: '6px' }}>
+                                                                <div style={{ fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--color-text-subdued)', marginBottom: '8px' }}>
+                                                                    Filter Elements (Apply to all rules in this set)
+                                                                </div>
+                                                                <FilterGroup
+                                                                    group={set.filters || { logic: 'and', conditions: [] }}
+                                                                    availableProperties={availableProperties}
+                                                                    viewer={viewer}
+                                                                    masterData={null}
+                                                                    onUpdate={(newGroup) => {
+                                                                        const updated = projectData.modelChecks.map(s => s.id === set.id ? { ...s, filters: newGroup } : s);
+                                                                        onUpdateProjectData({ ...projectData, modelChecks: updated, isDirty: true });
+                                                                    }}
+                                                                />
+                                                            </div>
 
-                                            const newRule = {
-                                                id: Date.now(),
-                                                property: prop,
-                                                operator: op,
-                                                value: val,
-                                                filters: { logic: 'and', conditions: [] },
-                                                showFilters: false
-                                            };
-                                            onUpdateProjectData({
-                                                ...projectData,
-                                                validationRules: [...(projectData.validationRules || []), newRule],
-                                                isDirty: true
-                                            });
-                                            document.getElementById('rule-value').value = '';
-                                        }}
-                                        className="btn btn-primary"
-                                        style={{ padding: '8px 24px', fontSize: '12px' }}
-                                    >
-                                        Add Rule
-                                    </button>
-                                </div>
+                                                            {/* Rules in Set */}
+                                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
+                                                                {(set.rules || []).map((rule, rIdx) => (
+                                                                    <div key={rule.id || rIdx} style={{
+                                                                        display: 'grid',
+                                                                        gridTemplateColumns: '1fr 120px 1fr 40px',
+                                                                        gap: '12px',
+                                                                        alignItems: 'center',
+                                                                        padding: '8px 12px',
+                                                                        background: 'var(--color-bg-elevated)',
+                                                                        borderRadius: '4px',
+                                                                        border: '1px solid var(--color-border)'
+                                                                    }}>
+                                                                        <div style={{ fontSize: '12px', fontWeight: '500' }}>{rule.property}</div>
+                                                                        <div style={{ fontSize: '11px', textTransform: 'uppercase', color: 'var(--color-primary)' }}>{rule.operator}</div>
+                                                                        <div style={{ fontSize: '11px', fontFamily: 'monospace', opacity: 0.8 }}>{rule.value || '-'}</div>
+                                                                        <button
+                                                                            onClick={() => {
+                                                                                const newRules = set.rules.filter((_, i) => i !== rIdx);
+                                                                                const updated = projectData.modelChecks.map(s => s.id === set.id ? { ...s, rules: newRules } : s);
+                                                                                onUpdateProjectData({ ...projectData, modelChecks: updated, isDirty: true });
+                                                                            }}
+                                                                            className="btn-icon text-red-400 hover:bg-red-400/10"
+                                                                        >
+                                                                            <Trash2 size={12} />
+                                                                        </button>
+                                                                    </div>
+                                                                ))}
+                                                                {(!set.rules || set.rules.length === 0) && (
+                                                                    <div style={{ fontSize: '11px', color: 'var(--color-text-subdued)', fontStyle: 'italic', padding: '8px' }}>No rules in this set.</div>
+                                                                )}
+                                                            </div>
+
+                                                            {/* Add Rule Form */}
+                                                            <div style={{ padding: '12px', background: 'rgba(0,0,0,0.1)', borderRadius: '6px', border: '1px dashed var(--color-border)' }}>
+                                                                <div style={{ fontSize: '11px', fontWeight: '700', marginBottom: '8px', color: 'var(--color-text-subdued)' }}>ADD RULE TO SET</div>
+                                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '8px', alignItems: 'end' }}>
+                                                                    <div>
+                                                                        <select
+                                                                            id={`rule-prop-${set.id}`}
+                                                                            style={{ width: '100%', padding: '6px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '11px' }}
+                                                                        >
+                                                                            <option value="">Property...</option>
+                                                                            {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+                                                                        </select>
+                                                                    </div>
+                                                                    <div>
+                                                                        <select
+                                                                            id={`rule-op-${set.id}`}
+                                                                            style={{ width: '100%', padding: '6px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '11px' }}
+                                                                        >
+                                                                            <option value="exists">Exists</option>
+                                                                            <option value="regex">Regex</option>
+                                                                        </select>
+                                                                    </div>
+                                                                    <div>
+                                                                        <input
+                                                                            id={`rule-val-${set.id}`}
+                                                                            type="text"
+                                                                            placeholder="Pattern..."
+                                                                            style={{ width: '100%', padding: '6px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '11px' }}
+                                                                        />
+                                                                    </div>
+                                                                    <button
+                                                                        onClick={() => {
+                                                                            const propEl = document.getElementById(`rule-prop-${set.id}`);
+                                                                            const opEl = document.getElementById(`rule-op-${set.id}`);
+                                                                            const valEl = document.getElementById(`rule-val-${set.id}`);
+
+                                                                            if (!propEl.value) return;
+
+                                                                            const newRule = {
+                                                                                id: Date.now(),
+                                                                                property: propEl.value,
+                                                                                operator: opEl.value,
+                                                                                value: valEl.value
+                                                                            };
+
+                                                                            const updated = projectData.modelChecks.map(s => s.id === set.id ? { ...s, rules: [...(s.rules || []), newRule] } : s);
+                                                                            onUpdateProjectData({ ...projectData, modelChecks: updated, isDirty: true });
+
+                                                                            valEl.value = '';
+                                                                        }}
+                                                                        className="btn btn-primary btn-sm"
+                                                                    >
+                                                                        <Plus size={14} /> Add
+                                                                    </button>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </motion.div>
+                                                )}
+                                            </AnimatePresence>
+                                        </div>
+                                    ))
+                                )}
                             </div>
                         </div>
                     ) : activeTab === 'schema' ? (
@@ -1337,9 +1343,15 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                     </span>
                                 </div>
                                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                                    <span style={{ color: 'var(--color-text-subdued)', fontSize: '12px' }}>Properties Found</span>
+                                    <span style={{ color: 'var(--color-text-subdued)', fontSize: '12px' }}>Property Columns</span>
                                     <span style={{ color: 'var(--color-text-base)', fontSize: '12px', fontFamily: 'monospace' }}>
                                         {availableProperties.length}
+                                    </span>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '4px' }}>
+                                    <span style={{ color: 'var(--color-text-subdued)', fontSize: '12px' }}>Total Elements</span>
+                                    <span style={{ color: 'var(--color-text-base)', fontSize: '12px', fontFamily: 'monospace' }}>
+                                        {masterData ? masterData.length : 0}
                                     </span>
                                 </div>
                                 {availableProperties.length > 0 && (
@@ -1365,12 +1377,12 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                         // External Data Tabs (Schedule, Cost, etc.)
                         <div>
                             {/* Status Banner */}
-                            {projectData.sources[activeTab] && (projectData.sources[activeTab].syncStatus || !projectData.sources[activeTab].mapping?.modelKey) && (
+                            {projectData.sources?.[activeTab] && (projectData.sources[activeTab].syncStatus || !projectData.sources[activeTab].mapping?.modelKey) && (
                                 <div style={{
                                     padding: '10px 14px',
                                     borderRadius: '6px',
                                     marginBottom: '16px',
-                                    background: !projectData.sources[activeTab].mapping?.modelKey
+                                    background: !projectData.sources[activeTab]?.mapping?.modelKey
                                         ? 'rgba(245, 158, 11, 0.1)'
                                         : projectData.sources[activeTab].syncStatus === 'success'
                                             ? 'rgba(16, 185, 129, 0.1)'
@@ -1378,7 +1390,7 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                                 ? 'rgba(245, 158, 11, 0.1)'
                                                 : 'rgba(239, 68, 68, 0.1)',
                                     border: '1px solid',
-                                    borderColor: !projectData.sources[activeTab].mapping?.modelKey
+                                    borderColor: !projectData.sources[activeTab]?.mapping?.modelKey
                                         ? 'rgba(245, 158, 11, 0.3)'
                                         : projectData.sources[activeTab].syncStatus === 'success'
                                             ? 'rgba(16, 185, 129, 0.3)'
@@ -1389,7 +1401,7 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                     alignItems: 'center',
                                     gap: '10px'
                                 }}>
-                                    {!projectData.sources[activeTab].mapping?.modelKey ? (
+                                    {!projectData.sources[activeTab]?.mapping?.modelKey ? (
                                         <>
                                             <AlertTriangle className="w-4 h-4 text-orange-400" />
                                             <div style={{ fontSize: '12px', color: 'var(--color-text-base)' }}>
@@ -1407,7 +1419,7 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                             )}
                                             <div style={{ fontSize: '12px', color: 'var(--color-text-base)' }}>
                                                 {projectData.sources[activeTab].syncStatus === 'success' && (
-                                                    <span><strong>Linked Successfully:</strong> {projectData.sources[activeTab].matchStats?.matchCount} items matched from {projectData.sources[activeTab].fileName}</span>
+                                                    <span><strong>Linked Successfully:</strong> {projectData.sources[activeTab]?.matchStats?.matchCount} items matched from {projectData.sources[activeTab]?.fileName}</span>
                                                 )}
                                                 {projectData.sources[activeTab].syncStatus === 'warning' && (
                                                     <span><strong>Sync Warning:</strong> {projectData.sources[activeTab].error || "Zero matches. Check your mapping keys."}</span>
@@ -1466,7 +1478,7 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                             <div>
                                                 <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>MODEL PROPERTY</label>
                                                 <select
-                                                    value={projectData.sources[activeTab].mapping.modelKey}
+                                                    value={projectData.sources[activeTab]?.mapping?.modelKey || ''}
                                                     onChange={(e) => updateMapping('modelKey', e.target.value)}
                                                     style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '11px' }}
                                                 >
@@ -1479,12 +1491,12 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                             <div>
                                                 <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>EXCEL COLUMN</label>
                                                 <select
-                                                    value={projectData.sources[activeTab].mapping.fileKey}
+                                                    value={projectData.sources[activeTab]?.mapping?.fileKey || ''}
                                                     onChange={(e) => updateMapping('fileKey', e.target.value)}
                                                     style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '11px' }}
                                                 >
                                                     <option value="">Select Column...</option>
-                                                    {projectData.sources[activeTab].headers.map(h => <option key={h} value={h}>{h}</option>)}
+                                                    {projectData.sources[activeTab]?.headers?.map(h => <option key={h} value={h}>{h}</option>)}
                                                 </select>
                                             </div>
                                         </div>
@@ -1641,7 +1653,7 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                 </button>
             </div>
 
-            {isExpanded && ReactDOM.createPortal(
+            {isExpanded && createPortal(
                 <>
                     <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 999, backdropFilter: 'blur(4px)' }} onClick={() => setIsExpanded(false)} />
                     {renderContent()}

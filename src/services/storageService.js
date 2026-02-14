@@ -1,5 +1,8 @@
-// Storage service for dashboard persistence
+import apsService from './apsService';
+
 const STORAGE_KEY = 'analytical_hub_dashboards';
+const CLOUD_FOLDER_NAME = '.analytical-hub';
+const INDEX_FILE_NAME = 'dashboards-index.json';
 
 // Migration helper: converts legacy flat dashboards to multi-page format
 const migrateDashboard = (dashboard) => {
@@ -113,6 +116,59 @@ export const storageService = {
     },
 
     // Save dashboard
+    createDashboard(projectId, name, description) {
+        // Validation
+        if (!name || !name.trim()) {
+            throw new Error('Dashboard name is required');
+        }
+
+        const dashboards = this.getDashboardsByProject(projectId);
+        const duplicate = dashboards.find(d =>
+            d.name.toLowerCase() === name.trim().toLowerCase()
+        );
+
+        if (duplicate) {
+            throw new Error(`A dashboard named "${name}" already exists in this project.`);
+        }
+
+        // Default Content
+        const defaultViewer = {
+            id: `viewer-${crypto.randomUUID()}`,
+            type: 'viewer',
+            config: { title: '3D Viewer' }
+        };
+        const defaultPage = {
+            id: `page-${crypto.randomUUID()}`,
+            name: 'Page 1',
+            components: [defaultViewer],
+            layout: [{ i: defaultViewer.id, x: 0, y: 0, w: 6, h: 4 }]
+        };
+
+        const newDashboard = {
+            id: crypto.randomUUID(),
+            projectId,
+            name: name.trim(),
+            description: description || '',
+            pages: [defaultPage],
+            activePageId: defaultPage.id,
+            projectData: {
+                model: null,
+                sources: {},
+                calculations: [],
+                validationRules: [],
+                schemaConfig: { properties: {} }
+            },
+            thumbnail: '🏗️',
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+        };
+
+        dashboards.push(newDashboard);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(dashboards));
+
+        return newDashboard;
+    },
+
     saveDashboard(dashboard) {
         try {
             const dashboards = this.getAllDashboards();
@@ -218,6 +274,119 @@ export const storageService = {
         const existing = this.getAllDashboards();
         if (existing.length === 0) {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(samples));
+        }
+    },
+
+    // --- Cloud Sync ---
+
+    async syncToCloud(localProjectId, accProjectId, hubId) {
+        try {
+            console.log(`Syncing dashboards for project ${localProjectId} (ACC: ${accProjectId}) to ACC...`);
+
+            // 1. Find/Create the .analytical-hub folder
+            const topFolders = await apsService.getTopFolders(hubId, accProjectId);
+            const projectFiles = topFolders.find(f => f.attributes.displayName === 'Project Files');
+            if (!projectFiles) throw new Error('Could not find Project Files folder');
+
+            const cloudFolderId = await apsService.findOrCreateFolder(accProjectId, projectFiles.id, CLOUD_FOLDER_NAME);
+
+            // 2. Prepare data
+            const dashboards = this.getDashboardsByProject(localProjectId);
+            const index = dashboards.map(d => {
+                const safeName = d.name.replace(/[^a-z0-9]/gi, '-').toLowerCase();
+                return {
+                    id: d.id,
+                    name: d.name,
+                    fileName: `dashboard-${safeName}-${d.id}.json`,
+                    updatedAt: d.updatedAt
+                };
+            });
+
+            // 3. Upload Dashboards
+            for (let i = 0; i < dashboards.length; i++) {
+                const dashboard = dashboards[i];
+                const fileName = index[i].fileName;
+                // Check if file exists in folder to update vs create
+                const folderContents = await apsService.getFolderContents(accProjectId, cloudFolderId);
+                const existingItem = folderContents.find(item => item.attributes.displayName === fileName);
+
+                const storageId = await apsService.createStorageObject(accProjectId, cloudFolderId, fileName);
+                await apsService.uploadToSignedUrl(storageId, dashboard);
+
+                if (existingItem) {
+                    await apsService.createNewVersion(accProjectId, existingItem.id, fileName, storageId);
+                } else {
+                    await apsService.createFirstVersion(accProjectId, cloudFolderId, fileName, storageId);
+                }
+            }
+
+            // 4. Upload Index
+            const indexStorageId = await apsService.createStorageObject(accProjectId, cloudFolderId, INDEX_FILE_NAME);
+            await apsService.uploadToSignedUrl(indexStorageId, index);
+
+            const folderContents = await apsService.getFolderContents(accProjectId, cloudFolderId);
+            const existingIndex = folderContents.find(item => item.attributes.displayName === INDEX_FILE_NAME);
+
+            if (existingIndex) {
+                await apsService.createNewVersion(accProjectId, existingIndex.id, INDEX_FILE_NAME, indexStorageId);
+            } else {
+                await apsService.createFirstVersion(accProjectId, cloudFolderId, INDEX_FILE_NAME, indexStorageId);
+            }
+
+            return true;
+        } catch (error) {
+            console.error('Cloud sync failed:', error);
+            throw error;
+        }
+    },
+
+    async loadFromCloud(localProjectId, accProjectId, hubId) {
+        try {
+            console.log(`Loading dashboards for project ${localProjectId} (ACC: ${accProjectId}) from ACC...`);
+
+            // 1. Find the .analytical-hub folder
+            const topFolders = await apsService.getTopFolders(hubId, accProjectId);
+            const projectFiles = topFolders.find(f => f.attributes.displayName === 'Project Files');
+            if (!projectFiles) return [];
+
+            const contents = await apsService.getFolderContents(accProjectId, projectFiles.id);
+            const cloudFolder = contents.find(f => f.attributes.displayName === CLOUD_FOLDER_NAME);
+            if (!cloudFolder) return [];
+
+            // 2. Get the Index
+            const folderContents = await apsService.getFolderContents(accProjectId, cloudFolder.id);
+            const indexFile = folderContents.find(f => f.attributes.displayName === INDEX_FILE_NAME);
+            if (!indexFile) return [];
+
+            // Download index
+            const indexData = await apsService.getFileContent(accProjectId, indexFile.relationships.tip.data.id);
+            const decoder = new TextDecoder();
+            const index = JSON.parse(decoder.decode(indexData));
+
+            // 3. Download each dashboard
+            const remoteDashboards = [];
+            for (const item of index) {
+                // Compatibility check: index might have old-style filenames or new ones
+                const targetFileName = item.fileName || `dashboard-${item.id}.json`;
+                const fileItem = folderContents.find(f => f.attributes.displayName === targetFileName);
+                if (fileItem) {
+                    const dashData = await apsService.getFileContent(accProjectId, fileItem.relationships.tip.data.id);
+                    const dashboard = JSON.parse(decoder.decode(dashData));
+                    remoteDashboards.push(dashboard);
+                }
+            }
+
+            // 4. Merge with local
+            const localDashboards = this.getAllDashboards();
+            const otherDashboards = localDashboards.filter(d => d.projectId !== localProjectId);
+
+            const merged = [...otherDashboards, ...remoteDashboards];
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+
+            return remoteDashboards;
+        } catch (error) {
+            console.error('Cloud load failed:', error);
+            throw error;
         }
     }
 };

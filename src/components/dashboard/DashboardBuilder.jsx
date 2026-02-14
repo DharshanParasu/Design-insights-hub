@@ -150,7 +150,16 @@ const DashboardBuilder = () => {
                     const loadedPages = dashboard.pages || [];
                     setPages(loadedPages);
                     setActivePageId(dashboard.activePageId || loadedPages[0]?.id);
-                    setProjectData(dashboard.projectData || { model: dashboard.globalModel || null, sources: {} });
+                    // Sanitize projectData to ensure all required fields exist
+                    const sanitizedProjectData = {
+                        model: dashboard.projectData?.model || dashboard.globalModel || null,
+                        sources: dashboard.projectData?.sources || {},
+                        calculations: dashboard.projectData?.calculations || [],
+                        validationRules: dashboard.projectData?.validationRules || [],
+                        schemaConfig: dashboard.projectData?.schemaConfig || { properties: {} },
+                        ...dashboard.projectData // Preserve any other existing fields
+                    };
+                    setProjectData(sanitizedProjectData);
                     console.log('[DashboardBuilder] State updated with dashboard data. Pages:', loadedPages.length);
                 } else {
                     console.error('[DashboardBuilder] Dashboard not found for ID:', id);
@@ -162,12 +171,12 @@ const DashboardBuilder = () => {
             // NEW DASHBOARD: Initialize with a default page containing a 3D Viewer
             console.log('[DashboardBuilder] No ID provided. Initializing new dashboard.');
             const defaultViewer = {
-                id: `viewer-${Date.now()}`,
+                id: `viewer-${crypto.randomUUID()}`,
                 type: 'viewer',
                 config: { title: '3D Viewer' }
             };
             const defaultPage = {
-                id: `page-${Date.now()}`,
+                id: `page-${crypto.randomUUID()}`,
                 name: 'Page 1',
                 components: [defaultViewer],
                 layout: [{ i: defaultViewer.id, x: 0, y: 0, w: 6, h: 4 }]
@@ -233,7 +242,7 @@ const DashboardBuilder = () => {
     const addComponent = (type) => {
         const componentType = componentTypes.find(c => c.type === type);
         const newComponent = {
-            id: `${type}-${Date.now()}`,
+            id: `${type}-${crypto.randomUUID()}`,
             type,
             config: {
                 title: componentType?.label || 'Component'
@@ -277,10 +286,22 @@ const DashboardBuilder = () => {
     };
 
     const saveDashboard = () => {
+        // Validation: Check for duplicate names in the same project
+        const existingDashboards = storageService.getDashboardsByProject(projectId);
+        const duplicate = existingDashboards.find(d =>
+            d.name.toLowerCase() === dashboardName.trim().toLowerCase() && d.id !== id
+        );
+
+        if (duplicate) {
+            alert(`A dashboard named "${dashboardName}" already exists in this project. Please use a unique name.`);
+            return;
+        }
+
+        const dashboardId = id || crypto.randomUUID();
         const dashboard = {
-            id: id || `dashboard-${Date.now()}`,
+            id: dashboardId,
             projectId,
-            name: dashboardName,
+            name: dashboardName.trim() || 'Untitled Dashboard',
             description: dashboardDescription,
             pages,
             activePageId,
@@ -295,7 +316,7 @@ const DashboardBuilder = () => {
     // --- Page Management ---
     const addPage = () => {
         const newPage = {
-            id: `page-${Date.now()}`,
+            id: `page-${crypto.randomUUID()}`,
             name: `Page ${pages.length + 1}`,
             components: [],
             layout: []

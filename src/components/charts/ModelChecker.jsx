@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ShieldCheck, AlertCircle, CheckCircle2, XCircle, Info, ChevronDown, ChevronUp, Download, Eye, Layout, List, RotateCcw } from 'lucide-react';
+import { ShieldCheck, AlertCircle, CheckCircle2, XCircle, Info, ChevronDown, ChevronUp, ChevronRight, Download, Eye, Layout, LayoutGrid, List, RotateCcw, ArrowLeft, Layers } from 'lucide-react';
 import analyticsService from '../../services/analyticsService';
 
 const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }) => {
@@ -8,11 +8,13 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
     const [expandedRule, setExpandedRule] = useState(null);
+    const [selectedSetId, setSelectedSetId] = useState(null); // Drill-down state
 
-    const rules = projectData?.validationRules || [];
+    // Prefer Rule Sets, fallback to legacy Rules
+    const checksInput = projectData?.modelChecks?.length > 0 ? projectData.modelChecks : (projectData?.validationRules || []);
 
     useEffect(() => {
-        if (!viewer || !viewer.model || rules.length === 0) {
+        if (!viewer || !viewer.model || checksInput.length === 0) {
             setAuditResults(null);
             return;
         }
@@ -21,7 +23,7 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
             setLoading(true);
             setError(null);
             try {
-                const results = await analyticsService.runModelAudit(viewer, rules);
+                const results = await analyticsService.runModelAudit(viewer, checksInput);
                 setAuditResults(results);
             } catch (err) {
                 console.error("[ModelChecker] Audit failed:", err);
@@ -32,46 +34,56 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
         };
 
         runAudit();
-    }, [viewer, rules]);
+    }, [viewer, checksInput]);
 
-    // Aggregate Audit Metrics
-    const aggregateMetrics = useMemo(() => {
-        if (!auditResults || !auditResults.results) return null;
+    // Aggregate Metrics (Global or Per-Set)
+    const activeData = useMemo(() => {
+        if (!auditResults) return null;
 
-        const allFailingIdsSet = new Set();
-        const allApplicableIdsSet = new Set();
+        // If a set is selected, return that set's data
+        if (selectedSetId) {
+            const set = auditResults.sets.find(s => s.id === selectedSetId);
+            if (!set) return null;
 
-        auditResults.results.forEach(rule => {
-            if (rule.failingDbIds) {
-                rule.failingDbIds.forEach(id => {
-                    allFailingIdsSet.add(id);
-                    allApplicableIdsSet.add(id);
-                });
-            }
-            if (rule.passingDbIds) {
-                rule.passingDbIds.forEach(id => allApplicableIdsSet.add(id));
-            }
-        });
+            // Recalculate aggregate stats for this set
+            const ruleFailing = new Set();
+            const rulePassing = new Set();
+            set.rules.forEach(r => {
+                r.failingDbIds.forEach(id => ruleFailing.add(id));
+                r.passingDbIds.forEach(id => rulePassing.add(id));
+            });
+            const failedArray = Array.from(ruleFailing);
+            const passingArray = Array.from(rulePassing);
 
-        const failedArray = Array.from(allFailingIdsSet);
-        const applicableArray = Array.from(allApplicableIdsSet);
-        const allDbIds = auditResults.allDbIds || [];
+            // Ignored in a set context is harder to define strictly without global context, 
+            // but we can approximation based on set scope if we tracked it, 
+            // for now, let's just use what we have.
+            // Actually, `runModelAudit` returns `totalChecked` for the set.
 
-        // Element is passed if it's applicable to AT LEAST one rule AND failed ZERO rules
-        // elements that are ignored by ALL rules are in the 'ignored' set
-        const ignoredArray = allDbIds.filter(id => !allApplicableIdsSet.has(id));
-        const passingArray = applicableArray.filter(id => !allFailingIdsSet.has(id));
+            return {
+                type: 'set',
+                data: set,
+                metrics: {
+                    total: set.totalChecked,
+                    passed: passingArray.length, // unique elements passed at least one rule? Or strictly passed aggregation?
+                    // Let's use the explicit set score as the primary metric
+                    score: set.score,
+                    // For visualization, we might want unions. 
+                    // But simpler: just show the list of rules.
+                }
+            };
+        }
 
+        // Global Overview
         return {
-            total: allDbIds.length,
-            passed: passingArray.length,
-            failed: failedArray.length,
-            ignored: ignoredArray.length,
-            failingIds: failedArray,
-            passingIds: passingArray,
-            ignoredIds: ignoredArray
+            type: 'overview',
+            metrics: {
+                score: auditResults.overallScore,
+                totalElements: auditResults.totalElements,
+                setCount: auditResults.sets.length
+            }
         };
-    }, [auditResults]);
+    }, [auditResults, selectedSetId]);
 
     const handleHighlightFailing = (failingDbIds, passingDbIds, ignoredDbIds) => {
         if (!viewer) return;
@@ -111,381 +123,412 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
         viewer.setViewFromFile();
     };
 
-    // Small SVG Donut Component (Enhanced for both List and Tile)
-    const DonutChart = ({ percent, size = 32, strokeWidth = 3, showSegments = false, results = null }) => {
+    // Small SVG Donut Component
+    const DonutChart = ({ percent, size = 32, strokeWidth = 3, colorOverride = null }) => {
         const radius = (size - strokeWidth) / 2;
         const circumference = 2 * Math.PI * radius;
-
-        if (showSegments && results) {
-            const { pass = 0, fail = 0 } = results;
-            const total = pass + fail;
-            const passPercent = total > 0 ? (pass / total) * 100 : 0;
-            const failPercent = total > 0 ? (fail / total) * 100 : 0;
-
-            const passOffset = circumference - (passPercent / 100) * circumference;
-            const failOffset = circumference - (failPercent / 100) * circumference;
-
-            return (
-                <div style={{ position: 'relative', width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
-                        <circle cx={size / 2} cy={size / 2} r={radius} fill="transparent" stroke="rgba(255, 255, 255, 0.05)" strokeWidth={strokeWidth} />
-                        {/* Red Segment (Failing) */}
-                        <circle
-                            cx={size / 2} cy={size / 2} r={radius} fill="transparent"
-                            stroke="#ef4444" strokeWidth={strokeWidth}
-                            strokeDasharray={circumference}
-                            strokeDashoffset={0}
-                            strokeLinecap="round"
-                        />
-                        {/* Green Segment (Passing) - Sits on top */}
-                        <circle
-                            cx={size / 2} cy={size / 2} r={radius} fill="transparent"
-                            stroke="#10b881" strokeWidth={strokeWidth}
-                            strokeDasharray={circumference}
-                            strokeDashoffset={passOffset}
-                            strokeLinecap="round"
-                            style={{ transition: 'stroke-dashoffset 0.5s ease' }}
-                        />
-                    </svg>
-                    <div style={{ position: 'absolute', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                        <div style={{ fontSize: size > 60 ? '16px' : '8px', fontWeight: '800', color: 'var(--color-text-base)' }}>
-                            {Math.round(passPercent)}%
-                        </div>
-                        {size > 60 && <div style={{ fontSize: '9px', opacity: 0.5, textTransform: 'uppercase' }}>Passed</div>}
-                    </div>
-                </div>
-            );
-        }
-
         const offset = circumference - (percent / 100) * circumference;
+
+        const color = colorOverride || (percent === 100 ? '#10b881' : percent > 50 ? '#f59e0b' : '#ef4444');
+
         return (
             <div style={{ position: 'relative', width: size, height: size, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                 <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
                     <circle cx={size / 2} cy={size / 2} r={radius} fill="transparent" stroke="rgba(255, 255, 255, 0.05)" strokeWidth={strokeWidth} />
                     <circle
                         cx={size / 2} cy={size / 2} r={radius} fill="transparent"
-                        stroke={percent === 100 ? '#10b881' : percent > 50 ? '#f59e0b' : '#ef4444'}
+                        stroke={color}
                         strokeWidth={strokeWidth}
                         strokeDasharray={circumference}
                         strokeDashoffset={offset}
                         strokeLinecap="round"
                     />
                 </svg>
-                <div style={{ position: 'absolute', fontSize: '8px', fontWeight: 'bold', color: 'var(--color-text-base)' }}>
+                <div style={{ position: 'absolute', fontSize: size > 40 ? '10px' : '8px', fontWeight: 'bold', color: 'var(--color-text-base)' }}>
                     {Math.round(percent)}%
                 </div>
             </div>
         );
     };
 
-    const RuleTile = ({ result, onInspect }) => {
-        return (
-            <motion.div
-                whileHover={{ y: -4, borderColor: 'var(--color-primary)' }}
-                onClick={onInspect}
-                style={{
-                    background: 'var(--color-bg-elevated)',
-                    border: '1px solid var(--color-border)',
-                    borderRadius: '12px',
-                    padding: '16px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: '12px',
-                    position: 'relative',
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                    transition: 'all 0.2s',
-                    cursor: 'pointer'
-                }}
+    // Tile for a Rule Set
+    const SetTile = ({ set, onClick }) => (
+        <motion.div
+            whileHover={{ y: -4, borderColor: 'var(--color-primary)' }}
+            onClick={onClick}
+            style={{
+                background: 'var(--color-bg-elevated)',
+                border: '1px solid var(--color-border)',
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                direction: 'column',
+                flexDirection: 'column',
+                alignItems: 'center',
+                gap: '12px',
+                position: 'relative',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                transition: 'all 0.2s',
+                cursor: 'pointer'
+            }}
+        >
+            <div style={{ position: 'absolute', top: '10px', right: '10px' }}>
+                <Layers size={14} className="text-muted" opacity={0.5} />
+            </div>
+
+            <DonutChart percent={set.score} size={80} strokeWidth={8} />
+
+            <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--color-text-base)', marginBottom: '4px' }}>{set.name}</div>
+                <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{set.rules?.length || 0} Rules</div>
+            </div>
+
+            <div style={{
+                marginTop: 'auto',
+                width: '100%',
+                paddingTop: '10px',
+                borderTop: '1px solid var(--color-border)',
+                fontSize: '10px',
+                color: 'var(--color-text-muted)',
+                textAlign: 'center'
+            }}>
+                {set.description || 'No description provided'}
+            </div>
+        </motion.div>
+    );
+
+    // Tile for a Rule
+    const RuleTile = ({ result }) => (
+        <motion.div
+            whileHover={{ y: -4, borderColor: 'var(--color-primary)' }}
+            style={{
+                background: 'var(--color-bg-elevated)',
+                border: '1px solid var(--color-border)',
+                borderRadius: '12px',
+                padding: '16px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '12px',
+                position: 'relative',
+                boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                transition: 'all 0.2s',
+            }}
+        >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' }} title={result.property}>
+                    {result.property}
+                </div>
+                {result.pass === (result.pass + result.fail) ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                ) : result.passRate > 70 ? (
+                    <Info className="w-5 h-5 text-blue-400" />
+                ) : (
+                    <XCircle className="w-5 h-5 text-red-500" />
+                )}
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0' }}>
+                <DonutChart percent={result.passRate} size={70} strokeWidth={6} />
+            </div>
+
+            <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textAlign: 'center' }}>
+                {result.operator === 'exists' ? 'Check Existence' : `Regex: ${result.value}`}
+            </div>
+
+            <div style={{ display: 'flex', gap: '4px', marginTop: 'auto', paddingTop: '12px', borderTop: '1px solid var(--color-border)' }}>
+                <button
+                    onClick={() => handleHighlightFailing(result.failingDbIds, [], [])}
+                    className="btn-xs"
+                    style={{ flex: 1, background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', border: '1px solid rgba(239, 68, 68, 0.2)', fontSize: '10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '4px' }}
+                    title="Isolate Failed"
+                >
+                    <span style={{ fontWeight: '700' }}>{result.fail}</span>
+                    <span>Fail</span>
+                </button>
+                <button
+                    onClick={() => handleHighlightFailing([], result.passingDbIds, [])}
+                    className="btn-xs"
+                    style={{ flex: 1, background: 'rgba(16, 185, 129, 0.1)', color: '#10b981', border: '1px solid rgba(16, 185, 129, 0.2)', fontSize: '10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '4px' }}
+                    title="Isolate Passed"
+                >
+                    <span style={{ fontWeight: '700' }}>{result.pass}</span>
+                    <span>Pass</span>
+                </button>
+            </div>
+            <button
+                onClick={() => handleHighlightFailing(result.failingDbIds, result.passingDbIds, result.ignoredDbIds)}
+                className="btn btn-primary btn-sm"
+                style={{ width: '100%', marginTop: '4px', fontSize: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
             >
-                <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div style={{
-                        padding: '4px 8px',
-                        borderRadius: '4px',
-                        fontSize: '10px',
-                        fontWeight: '800',
-                        background: result.passRate > 80 ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                        color: result.passRate > 80 ? '#10b881' : '#ef4444',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em'
-                    }}>
-                        {result.passRate > 80 ? 'Health OK' : 'Issues Found'}
+                <Eye size={12} /> Inspect
+            </button>
+        </motion.div>
+    );
+
+    // List Item for a Rule
+    const RuleItem = ({ result }) => (
+        <div style={{
+            background: 'var(--color-bg-elevated)',
+            border: '1px solid var(--color-border)',
+            borderRadius: '6px',
+            overflow: 'hidden'
+        }}>
+            <div
+                onClick={() => setExpandedRule(expandedRule === result.id ? null : result.id)}
+                style={{ padding: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px' }}
+            >
+                {result.pass === (result.pass + result.fail) ? (
+                    <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                ) : result.passRate > 70 ? (
+                    <Info className="w-5 h-5 text-blue-400" />
+                ) : (
+                    <XCircle className="w-5 h-5 text-red-500" />
+                )}
+
+                <div style={{ flex: 1 }}>
+                    <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-base)' }}>{result.property}</div>
+                    <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', display: 'flex', gap: '8px' }}>
+                        <span>{result.operator === 'exists' ? 'Existence' : `Regex: ${result.value}`}</span>
+                        <span>•</span>
+                        <span>{result.fail} failed</span>
                     </div>
-                    <button
-                        onClick={(e) => { e.stopPropagation(); onInspect(); }}
-                        className="p-1.5 rounded-full hover:bg-white/10 transition-colors"
-                        title="Inspect Full Rule"
-                    >
-                        <Eye size={14} className="text-blue-400" />
-                    </button>
                 </div>
 
-                <div style={{ position: 'relative' }}>
-                    <DonutChart size={110} strokeWidth={10} showSegments={true} results={result} />
+                <div style={{ textAlign: 'right', minWidth: '40px' }}>
+                    <DonutChart percent={result.passRate} />
                 </div>
 
-                <div style={{ textAlign: 'center', width: '100%' }}>
-                    <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)', marginBottom: '4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {result.property}
-                    </div>
-                    <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', opacity: 0.7 }}>
-                        {result.operator === 'exists' ? 'Check Presence' : `Regex: ${result.value}`}
-                    </div>
-                </div>
+                {expandedRule === result.id ? <ChevronUp size={14} className="text-muted" /> : <ChevronRight size={14} className="text-muted" />}
+            </div>
 
-                <div style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: '8px',
-                    width: '100%',
-                    marginTop: '4px',
-                    paddingTop: '12px',
-                    borderTop: '1px solid var(--color-border)'
-                }}>
+            <AnimatePresence>
+                {expandedRule === result.id && (
                     <motion.div
-                        whileHover={{ background: 'rgba(16, 185, 129, 0.05)' }}
-                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing([], result.passingDbIds, []); }}
-                        style={{
-                            textAlign: 'center',
-                            padding: '8px 4px',
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            border: '1px solid transparent',
-                            transition: 'all 0.2s'
-                        }}
+                        initial={{ height: 0 }}
+                        animate={{ height: 'auto' }}
+                        exit={{ height: 0 }}
+                        style={{ overflow: 'hidden' }}
                     >
-                        <div style={{ fontSize: '16px', fontWeight: '800', color: '#10b881' }}>{result.pass}</div>
-                        <div style={{ fontSize: '9px', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 'bold' }}>Pass</div>
-                    </motion.div>
+                        <div style={{ padding: '12px', borderTop: '1px solid var(--color-border)', background: 'rgba(0,0,0,0.2)', fontSize: '11px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+                                <span style={{ color: 'var(--color-text-muted)', fontSize: '10px', maxWidth: '60%' }}>Click below to visualize compliance status for this specific rule in the viewer.</span>
+                                <button
+                                    onClick={(e) => { e.stopPropagation(); handleHighlightFailing(result.failingDbIds, result.passingDbIds, result.ignoredDbIds); }}
+                                    className="px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 text-[10px] font-bold flex items-center gap:2 transition-all border border-blue-500/20"
+                                >
+                                    <Eye size={12} /> INSPECT STATUS
+                                </button>
+                            </div>
 
-                    <motion.div
-                        whileHover={{ background: 'rgba(239, 68, 68, 0.05)' }}
-                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing(result.failingDbIds, [], []); }}
-                        style={{
-                            textAlign: 'center',
-                            padding: '8px 4px',
-                            borderRadius: '8px',
-                            cursor: 'pointer',
-                            border: '1px solid transparent',
-                            transition: 'all 0.2s'
-                        }}
-                    >
-                        <div style={{ fontSize: '16px', fontWeight: '800', color: '#ef4444' }}>{result.fail}</div>
-                        <div style={{ fontSize: '9px', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 'bold' }}>Fail</div>
+                            <div style={{ background: 'var(--color-bg-base)', borderRadius: '4px', border: '1px solid var(--color-border)', padding: '10px' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
+                                    <div
+                                        style={{ cursor: 'pointer' }}
+                                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing([], result.passingDbIds, []); }}
+                                    >
+                                        <div style={{ color: '#10b881', fontSize: '9px', textTransform: 'uppercase', marginBottom: '2px' }}>Passed</div>
+                                        <div style={{ color: '#10b881', fontSize: '14px', fontWeight: '700' }}>{result.pass}</div>
+                                    </div>
+                                    <div
+                                        style={{ cursor: 'pointer' }}
+                                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing(result.failingDbIds, [], []); }}
+                                    >
+                                        <div style={{ color: '#ef4444', fontSize: '9px', textTransform: 'uppercase', marginBottom: '2px' }}>Failed</div>
+                                        <div style={{ color: '#ef4444', fontSize: '14px', fontWeight: '700' }}>{result.fail}</div>
+                                    </div>
+                                    <div
+                                        style={{ cursor: 'pointer' }}
+                                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing([], [], result.ignoredDbIds); }}
+                                    >
+                                        <div style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase', marginBottom: '2px' }}>Excluded</div>
+                                        <div style={{ color: '#9ca3af', fontSize: '14px', fontWeight: '700' }}>
+                                            {result.ignoredDbIds?.length || '-'}
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                     </motion.div>
-                </div>
-            </motion.div>
-        );
-    };
+                )}
+            </AnimatePresence>
+        </div>
+    );
 
-    if (rules.length === 0) {
+    const [displayMode, setDisplayMode] = useState(config?.displayMode || 'tile'); // 'tile' or 'list'
+
+    if (error) {
         return (
-            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: 'var(--color-bg-elevated)', borderRadius: '8px', border: '1px dashed var(--color-border)', color: 'var(--color-text-muted)', padding: '20px', textAlign: 'center' }}>
-                <ShieldCheck className="w-12 h-12 mb-3 opacity-20" />
-                <div style={{ fontSize: '14px', fontWeight: '600', marginBottom: '4px' }}>Model Checker Ready</div>
-                <div style={{ fontSize: '12px', opacity: 0.7 }}>Define validation rules in "Manage Sources" to start the audit.</div>
+            <div style={{ padding: '20px', color: '#ef4444', textAlign: 'center' }}>
+                <AlertCircle size={24} style={{ marginBottom: '8px' }} />
+                <div>Error running model check: {error}</div>
             </div>
         );
     }
 
     if (loading) {
         return (
-            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)' }}>
-                <motion.div
-                    animate={{ rotate: 360 }}
-                    transition={{ repeat: Infinity, duration: 1, ease: 'linear' }}
-                    style={{ marginBottom: '12px' }}
-                >
-                    <ShieldCheck className="w-8 h-8 text-blue-400" />
-                </motion.div>
-                <div style={{ fontSize: '13px' }}>Analyzing Model Health...</div>
+            <div style={{ padding: '40px', textAlign: 'center', color: 'var(--color-text-subdued)' }}>
+                <div className="spinner" style={{ margin: '0 auto 16px' }}></div>
+                <div>Running Model Audit...</div>
             </div>
         );
     }
 
-    if (error) {
+    // Empty state
+    if (!auditResults || !auditResults.sets || auditResults.sets.length === 0) {
         return (
-            <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--color-error)' }}>
-                <AlertCircle className="w-8 h-8 mb-2" />
-                <div style={{ fontSize: '13px' }}>{error}</div>
+            <div style={{ padding: '40px', textAlign: 'center', color: 'var(--color-text-subdued)' }}>
+                <ShieldCheck size={48} style={{ marginBottom: '16px', opacity: 0.2 }} />
+                <div>No validation rules defined or audit not run.</div>
+                <div style={{ fontSize: '12px', marginTop: '8px' }}>Configure rules in the Checker configuration panel.</div>
             </div>
         );
     }
-
-    if (!auditResults) return null;
-
-    const displayMode = config?.displayMode || 'list';
 
     return (
         <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--color-bg-base)', borderRadius: '8px', overflow: 'hidden' }}>
-            {/* Header Dashboard Style */}
-            <div style={{ padding: '16px', background: 'var(--color-bg-elevated)', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                    <div style={{
-                        width: '40px',
-                        height: '40px',
-                        borderRadius: '10px',
-                        background: auditResults.overallScore > 80 ? 'rgba(16, 185, 129, 0.1)' : auditResults.overallScore > 50 ? 'rgba(245, 158, 11, 0.1)' : 'rgba(239, 68, 68, 0.1)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '16px',
-                        fontWeight: '700',
-                        color: auditResults.overallScore > 80 ? '#10b881' : auditResults.overallScore > 50 ? '#f59e0b' : '#ef4444',
-                        border: '1px solid currentColor'
-                    }}>
-                        {auditResults.overallScore}%
-                    </div>
+            {/* Header */}
+            <div style={{
+                padding: '16px',
+                borderBottom: '1px solid var(--color-border)',
+                background: 'var(--color-bg-elevated)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center'
+            }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                    {selectedSetId ? (
+                        <button
+                            onClick={() => setSelectedSetId(null)}
+                            className="btn-icon"
+                            style={{ marginRight: '8px' }}
+                        >
+                            <ArrowLeft size={16} />
+                        </button>
+                    ) : (
+                        <ShieldCheck size={20} className="text-emerald-500" />
+                    )}
                     <div>
-                        <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--color-text-base)' }}>Model Quality Index</div>
-                        <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>Tested {auditResults.totalElements} elements</div>
+                        <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--color-text-base)' }}>
+                            {selectedSetId ? activeData.title : 'Model Health Overview'}
+                        </h3>
+                        <div style={{ fontSize: '11px', color: 'var(--color-text-subdued)', display: 'flex', gap: '8px' }}>
+                            {selectedSetId ? (
+                                <span>{activeData.data.rules?.length || 0} Rules Checked</span>
+                            ) : (
+                                <span>{auditResults.sets.length} Rule Sets | Total Score: {auditResults.score}%</span>
+                            )}
+                        </div>
                     </div>
                 </div>
-                <div style={{ display: 'flex', gap: '8px' }}>
-                    <button onClick={() => updateComponentConfig(id, { displayMode: displayMode === 'list' ? 'tile' : 'list' })} className="btn-icon" title={`Switch to ${displayMode === 'list' ? 'Tile' : 'List'} View`}>
-                        {displayMode === 'list' ? <Layout size={16} /> : <List size={16} />}
-                    </button>
-                    <button onClick={handleResetView} className="btn-icon" title="Reset Viewer">
+
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    {/* Toggle Display Mode (Visible in both Overview and Detail) */}
+                    <div style={{ display: 'flex', background: 'var(--color-bg-base)', padding: '2px', borderRadius: '4px', border: '1px solid var(--color-border)' }}>
+                        <button
+                            onClick={() => setDisplayMode('tile')}
+                            className={`btn-icon ${displayMode === 'tile' ? 'active' : ''}`}
+                            style={{ padding: '4px', background: displayMode === 'tile' ? 'var(--color-bg-highlight)' : 'transparent', borderRadius: '3px' }}
+                            title="Tile View"
+                        >
+                            <LayoutGrid size={14} />
+                        </button>
+                        <button
+                            onClick={() => setDisplayMode('list')}
+                            className={`btn-icon ${displayMode === 'list' ? 'active' : ''}`}
+                            style={{ padding: '4px', background: displayMode === 'list' ? 'var(--color-bg-highlight)' : 'transparent', borderRadius: '3px' }}
+                            title="List View"
+                        >
+                            <List size={14} />
+                        </button>
+                    </div>
+
+                    <div style={{ width: '40px', height: '40px' }}>
+                        <DonutChart
+                            percent={selectedSetId ? activeData.score : auditResults.score}
+                            color={
+                                (selectedSetId ? activeData.score : auditResults.score) >= 90 ? '#4ade80' :
+                                    (selectedSetId ? activeData.score : auditResults.score) >= 70 ? '#f59e0b' : '#ef4444'
+                            }
+                            size={40}
+                            strokeWidth={4}
+                        />
+                    </div>
+
+                    <button onClick={handleResetView} className="btn-icon" title="Reset Viewer" style={{ marginLeft: '8px' }}>
                         <RotateCcw size={16} />
                     </button>
                 </div>
             </div>
 
-            {/* Aggregate KPIs */}
-            {aggregateMetrics && (
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px', padding: '10px', background: 'rgba(0,0,0,0.1)', borderBottom: '1px solid var(--color-border)' }}>
-                    <div
-                        style={{ background: 'var(--color-bg-elevated)', padding: '8px', borderRadius: '6px', border: '1px solid var(--color-border)', cursor: 'pointer' }}
-                        onClick={handleResetView}
-                    >
-                        <div style={{ fontSize: '8px', textTransform: 'uppercase', color: 'var(--color-text-muted)', fontWeight: 'bold' }}>Total</div>
-                        <div style={{ fontSize: '14px', fontWeight: '800' }}>{aggregateMetrics.total}</div>
-                    </div>
-                    <div
-                        style={{ background: 'var(--color-bg-elevated)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(16, 185, 129, 0.2)', cursor: 'pointer' }}
-                        onClick={() => handleHighlightFailing([], aggregateMetrics.passingIds, [])}
-                    >
-                        <div style={{ fontSize: '8px', textTransform: 'uppercase', color: '#10b881', fontWeight: 'bold' }}>Passing</div>
-                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#10b881' }}>{aggregateMetrics.passed}</div>
-                    </div>
-                    <div
-                        style={{ background: 'var(--color-bg-elevated)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(239, 68, 68, 0.2)', cursor: 'pointer' }}
-                        onClick={() => handleHighlightFailing(aggregateMetrics.failingIds, [], [])}
-                    >
-                        <div style={{ fontSize: '8px', textTransform: 'uppercase', color: '#ef4444', fontWeight: 'bold' }}>Failed</div>
-                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#ef4444' }}>{aggregateMetrics.failed}</div>
-                    </div>
-                    <div
-                        style={{ background: 'var(--color-bg-elevated)', padding: '8px', borderRadius: '6px', border: '1px solid rgba(156, 163, 175, 0.2)', cursor: 'pointer' }}
-                        onClick={() => handleHighlightFailing([], [], aggregateMetrics.ignoredIds)}
-                    >
-                        <div style={{ fontSize: '8px', textTransform: 'uppercase', color: '#9ca3af', fontWeight: 'bold' }}>Excluded</div>
-                        <div style={{ fontSize: '14px', fontWeight: '800', color: '#9ca3af' }}>{aggregateMetrics.ignored}</div>
-                    </div>
-                </div>
-            )}
-
-            {/* Content View */}
-            {displayMode === 'tile' ? (
-                <div style={{ flex: 1, overflowY: 'auto', padding: '16px', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '16px', background: 'rgba(0,0,0,0.05)' }}>
-                    {auditResults.results.map(result => (
-                        <RuleTile
-                            key={result.id}
-                            result={result}
-                            onInspect={() => handleHighlightFailing(result.failingDbIds, result.passingDbIds, result.ignoredDbIds)}
-                        />
-                    ))}
-                </div>
-            ) : (
-                <div style={{ flex: 1, overflowY: 'auto', padding: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {auditResults.results.map((result) => (
-                        <div key={result.id} style={{
-                            background: 'var(--color-bg-elevated)',
-                            border: '1px solid var(--color-border)',
-                            borderRadius: '6px',
-                            overflow: 'hidden'
-                        }}>
-                            <div
-                                onClick={() => setExpandedRule(expandedRule === result.id ? null : result.id)}
-                                style={{ padding: '12px', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '12px' }}
-                            >
-                                {result.pass === (result.pass + result.fail) ? (
-                                    <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                                ) : result.passRate > 70 ? (
-                                    <Info className="w-5 h-5 text-blue-400" />
-                                ) : (
-                                    <XCircle className="w-5 h-5 text-red-500" />
-                                )}
-
-                                <div style={{ flex: 1 }}>
-                                    <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-base)' }}>{result.property}</div>
-                                    <div style={{ fontSize: '10px', color: 'var(--color-text-muted)', display: 'flex', gap: '8px' }}>
-                                        <span>{result.operator === 'exists' ? 'Existence' : `Regex: ${result.value}`}</span>
-                                        <span>•</span>
-                                        <span>{result.fail} failed</span>
-                                        {result.ignored > 0 && <span>• {result.ignored} excluded</span>}
-                                    </div>
-                                </div>
-
-                                <div style={{ textAlign: 'right', minWidth: '40px' }}>
-                                    <DonutChart percent={result.passRate} />
-                                </div>
-
-                                {expandedRule === result.id ? <ChevronUp size={14} className="text-muted" /> : <ChevronDown size={14} className="text-muted" />}
-                            </div>
-
-                            <AnimatePresence>
-                                {expandedRule === result.id && (
-                                    <motion.div
-                                        initial={{ height: 0 }}
-                                        animate={{ height: 'auto' }}
-                                        exit={{ height: 0 }}
-                                        style={{ overflow: 'hidden' }}
-                                    >
-                                        <div style={{ padding: '12px', borderTop: '1px solid var(--color-border)', background: 'rgba(0,0,0,0.2)', fontSize: '11px' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-                                                <span style={{ color: 'var(--color-text-muted)', fontSize: '10px', maxWidth: '60%' }}>Click below to visualize compliance status for this specific rule in the viewer.</span>
-                                                <button
-                                                    onClick={(e) => { e.stopPropagation(); handleHighlightFailing(result.failingDbIds, result.passingDbIds, result.ignoredDbIds); }}
-                                                    className="px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 text-[10px] font-bold flex items-center gap-2 transition-all border border-blue-500/20"
-                                                >
-                                                    <Eye size={12} /> INSPECT STATUS
-                                                </button>
-                                            </div>
-
-                                            <div style={{ background: 'var(--color-bg-base)', borderRadius: '4px', border: '1px solid var(--color-border)', padding: '10px' }}>
-                                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '8px' }}>
-                                                    <div
-                                                        style={{ cursor: 'pointer' }}
-                                                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing([], result.passingDbIds, []); }}
-                                                    >
-                                                        <div style={{ color: '#10b881', fontSize: '9px', textTransform: 'uppercase', marginBottom: '2px' }}>Passed</div>
-                                                        <div style={{ color: '#10b881', fontSize: '14px', fontWeight: '700' }}>{result.pass}</div>
-                                                    </div>
-                                                    <div
-                                                        style={{ cursor: 'pointer' }}
-                                                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing(result.failingDbIds, [], []); }}
-                                                    >
-                                                        <div style={{ color: '#ef4444', fontSize: '9px', textTransform: 'uppercase', marginBottom: '2px' }}>Failed</div>
-                                                        <div style={{ color: '#ef4444', fontSize: '14px', fontWeight: '700' }}>{result.fail}</div>
-                                                    </div>
-                                                    <div
-                                                        style={{ cursor: 'pointer' }}
-                                                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing([], [], result.ignoredDbIds); }}
-                                                    >
-                                                        <div style={{ color: '#9ca3af', fontSize: '9px', textTransform: 'uppercase', marginBottom: '2px' }}>Excluded</div>
-                                                        <div style={{ color: '#9ca3af', fontSize: '14px', fontWeight: '700' }}>{result.ignored}</div>
-                                                    </div>
-                                                </div>
+            {/* Content Area */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '16px', background: 'rgba(0,0,0,0.05)' }}>
+                {selectedSetId ? (
+                    // Detail View: rules in set
+                    displayMode === 'tile' ? (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
+                            {activeData.data.rules.map(rule => (
+                                <RuleTile key={rule.id} result={rule} />
+                            ))}
+                        </div>
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            {activeData.data.rules.map(rule => (
+                                <RuleItem key={rule.id} result={rule} />
+                            ))}
+                        </div>
+                    )
+                ) : (
+                    // Overview View: Grid or List of Rule Sets
+                    displayMode === 'tile' ? (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px' }}>
+                            {auditResults.sets.map(set => (
+                                <SetTile key={set.id} set={set} onClick={() => setSelectedSetId(set.id)} />
+                            ))}
+                        </div>
+                    ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                            {auditResults.sets.map(set => (
+                                <motion.div
+                                    key={set.id}
+                                    whileHover={{ x: 4, borderColor: 'var(--color-primary)' }}
+                                    onClick={() => setSelectedSetId(set.id)}
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        padding: '12px',
+                                        background: 'var(--color-bg-elevated)',
+                                        border: '1px solid var(--color-border)',
+                                        borderRadius: '6px',
+                                        cursor: 'pointer'
+                                    }}
+                                >
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                        <DonutChart percent={set.score} size={32} strokeWidth={4} />
+                                        <div>
+                                            <div style={{ fontSize: '13px', fontWeight: '600' }}>{set.name}</div>
+                                            <div style={{ fontSize: '11px', color: 'var(--color-text-subdued)' }}>
+                                                {set.rules?.length || 0} rules
                                             </div>
                                         </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
+                                    </div>
+                                    <ChevronRight size={16} style={{ opacity: 0.5 }} />
+                                </motion.div>
+                            ))}
                         </div>
-                    ))}
+                    )
+                )}
+            </div>
+
+            {/* Legend / Footer */}
+            <div style={{ padding: '8px 16px', background: 'var(--color-bg-base)', borderTop: '1px solid var(--color-border)', fontSize: '11px', color: 'var(--color-text-subdued)', display: 'flex', gap: '16px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#4ade80' }}></div> Passing</div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}><div style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#ef4444' }}></div> Failing</div>
+                <div style={{ marginLeft: 'auto' }}>
+                    {selectedSetId ? 'Click inspect to visualize' : 'Click a set for details'}
                 </div>
-            )}
+            </div>
         </div>
     );
 };

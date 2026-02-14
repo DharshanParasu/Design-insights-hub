@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useParams } from 'react-router-dom';
 import DashboardCard from './DashboardCard';
 import { storageService } from '../../services/storageService';
-import { ArrowLeft, Plus, LayoutGrid, BarChart3, Clock } from 'lucide-react';
+import { ArrowLeft, Plus, LayoutGrid, BarChart3, Clock, CloudUpload, CloudDownload, Loader2, X } from 'lucide-react';
 
 const OverviewPage = () => {
     const navigate = useNavigate();
@@ -11,12 +11,12 @@ const OverviewPage = () => {
     const [dashboards, setDashboards] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [project, setProject] = useState(null);
+    const [isSyncing, setIsSyncing] = useState(false);
+    const [isLoadingCloud, setIsLoadingCloud] = useState(false);
+    const [showCreateModal, setShowCreateModal] = useState(false);
 
     useEffect(() => {
         if (!projectId) return;
-
-        // storageService.createSampleDashboards(); // Removing auto-sample creation here, handled generally or via button?
-        // Actually sample creation handles default project.
 
         loadProjectDetails();
         loadDashboards();
@@ -26,15 +26,39 @@ const OverviewPage = () => {
         const proj = storageService.getProject(projectId);
         if (proj) {
             setProject(proj);
-        } else {
-            // Project not found? Redirect?
-            // navigate('/projects');
         }
     };
 
     const loadDashboards = () => {
         const data = storageService.getDashboardsByProject(projectId);
         setDashboards(data);
+    };
+
+    const handleSyncToCloud = async () => {
+        if (!project) return;
+        setIsSyncing(true);
+        try {
+            await storageService.syncToCloud(project.id, project.accProjectId, project.hubId);
+            alert('Dashboards synced to ACC successfully!');
+        } catch (error) {
+            alert('Failed to sync to ACC: ' + error.message);
+        } finally {
+            setIsSyncing(false);
+        }
+    };
+
+    const handleLoadFromCloud = async () => {
+        if (!project) return;
+        setIsLoadingCloud(true);
+        try {
+            await storageService.loadFromCloud(project.id, project.accProjectId, project.hubId);
+            loadDashboards();
+            alert('Dashboards loaded from ACC!');
+        } catch (error) {
+            alert('Failed to load from ACC: ' + error.message);
+        } finally {
+            setIsLoadingCloud(false);
+        }
     };
 
     const filteredDashboards = dashboards.filter(dashboard => {
@@ -62,7 +86,7 @@ const OverviewPage = () => {
                     </h1>
                     <p className="text-[var(--color-text-muted)] mt-1 flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-lime-400"></span>
-                        {project.hubName}
+                        {project.hubName} (ACC)
                     </p>
                 </div>
 
@@ -70,7 +94,31 @@ const OverviewPage = () => {
                     <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
-                        onClick={() => navigate(`/project/${projectId}/dashboard/new`)}
+                        onClick={handleLoadFromCloud}
+                        disabled={isLoadingCloud}
+                        className="btn bg-[var(--color-bg-elevated)] border border-[var(--color-border)] py-3 px-6 text-sm text-[var(--color-text-base)] flex items-center gap-2 hover:bg-[var(--color-hover)] transition-colors disabled:opacity-50"
+                        title="Load shared dashboards from ACC"
+                    >
+                        {isLoadingCloud ? <Loader2 className="w-4 h-4 animate-spin text-cyan-400" /> : <CloudDownload className="w-4 h-4 text-cyan-400" />}
+                        Load from Cloud
+                    </motion.button>
+
+                    <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={handleSyncToCloud}
+                        disabled={isSyncing}
+                        className="btn bg-[var(--color-bg-elevated)] border border-[var(--color-border)] py-3 px-6 text-sm text-[var(--color-text-base)] flex items-center gap-2 hover:bg-[var(--color-hover)] transition-colors disabled:opacity-50"
+                        title="Sync local dashboards to ACC for others to see"
+                    >
+                        {isSyncing ? <Loader2 className="w-4 h-4 animate-spin text-lime-400" /> : <CloudUpload className="w-4 h-4 text-lime-400" />}
+                        Sync to Cloud
+                    </motion.button>
+
+                    <motion.button
+                        whileHover={{ scale: 1.02 }}
+                        whileTap={{ scale: 0.98 }}
+                        onClick={() => setShowCreateModal(true)}
                         className="btn btn-primary py-3 px-8 text-sm shadow-[0_0_15px_rgba(204,246,85,0.3)] hover:shadow-[0_0_25px_rgba(204,246,85,0.5)] transition-shadow flex items-center gap-2"
                     >
                         <span>
@@ -80,6 +128,18 @@ const OverviewPage = () => {
                     </motion.button>
                 </div>
             </div>
+
+            {/* Create Dashboard Modal */}
+            {showCreateModal && (
+                <CreateDashboardModal
+                    projectId={projectId}
+                    onClose={() => setShowCreateModal(false)}
+                    onCreated={(dashboardId) => {
+                        setShowCreateModal(false);
+                        navigate(`/project/${projectId}/dashboard/edit/${dashboardId}`);
+                    }}
+                />
+            )}
 
             {/* Section: Recent Dashboards */}
             <section className="mb-16">
@@ -131,11 +191,12 @@ const OverviewPage = () => {
                                 : 'Get started with analytics and 3D model insights'
                             }
                         </p>
+                        )}
                         {!searchQuery && (
                             <motion.button
                                 whileHover={{ scale: 1.04 }}
                                 whileTap={{ scale: 0.96 }}
-                                onClick={() => navigate(`/project/${projectId}/dashboard/new`)}
+                                onClick={() => setShowCreateModal(true)}
                                 className="btn btn-primary flex items-center gap-2"
                             >
                                 <span>
@@ -199,6 +260,95 @@ const OverviewPage = () => {
                 </section>
             )}
         </motion.div>
+    );
+};
+
+const CreateDashboardModal = ({ projectId, onClose, onCreated }) => {
+    const [name, setName] = useState('');
+    const [description, setDescription] = useState('');
+    const [error, setError] = useState('');
+
+    const handleSubmit = (e) => {
+        e.preventDefault();
+        setError('');
+
+        try {
+            const newDashboard = storageService.createDashboard(projectId, name, description);
+            onCreated(newDashboard.id);
+        } catch (err) {
+            setError(err.message);
+        }
+    };
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
+            <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-2xl p-8 w-full max-w-md shadow-2xl relative"
+            >
+                <button
+                    onClick={onClose}
+                    className="absolute top-4 right-4 text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] transition-colors"
+                >
+                    <X className="w-6 h-6" />
+                </button>
+
+                <h2 className="text-2xl font-bold text-[var(--color-text-base)] mb-6">Create New Dashboard</h2>
+
+                <form onSubmit={handleSubmit} className="space-y-6">
+                    <div>
+                        <label className="block text-sm font-medium text-[var(--color-text-muted)] mb-2">
+                            Dashboard Name <span className="text-rose-500">*</span>
+                        </label>
+                        <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            className="w-full bg-[var(--color-bg-base)] border border-[var(--color-border)] rounded-lg px-4 py-3 text-[var(--color-text-base)] focus:outline-none focus:border-lime-400 transition-colors"
+                            placeholder="e.g., Structural Analysis"
+                            autoFocus
+                        />
+                    </div>
+
+                    <div>
+                        <label className="block text-sm font-medium text-[var(--color-text-muted)] mb-2">
+                            Description <span className="text-[var(--color-text-muted)] opacity-50">(Optional)</span>
+                        </label>
+                        <textarea
+                            value={description}
+                            onChange={(e) => setDescription(e.target.value)}
+                            className="w-full bg-[var(--color-bg-base)] border border-[var(--color-border)] rounded-lg px-4 py-3 text-[var(--color-text-base)] focus:outline-none focus:border-lime-400 transition-colors h-24 resize-none"
+                            placeholder="Briefly describe the purpose of this dashboard..."
+                        />
+                    </div>
+
+                    {error && (
+                        <div className="text-rose-400 text-sm bg-rose-400/10 border border-rose-400/20 p-3 rounded-lg">
+                            {error}
+                        </div>
+                    )}
+
+                    <div className="flex justify-end gap-4 pt-2">
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            className="px-6 py-2 text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] transition-colors"
+                        >
+                            Cancel
+                        </button>
+                        <button
+                            type="submit"
+                            className="btn btn-primary px-8 py-2 rounded-lg"
+                            disabled={!name.trim()}
+                        >
+                            Create
+                        </button>
+                    </div>
+                </form>
+            </motion.div>
+        </div>
     );
 };
 

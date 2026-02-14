@@ -1,9 +1,9 @@
 import { motion } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
-import { Search, Settings } from 'lucide-react';
+import { Search, Settings, LogOut } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
 
-const Header = ({ user, onLogin, onConfigure }) => {
+const Header = ({ user, isAuthenticated, onLogin, onLogout, onConfigure }) => {
     const location = useLocation();
 
     const getPageTitle = () => {
@@ -63,12 +63,28 @@ const Header = ({ user, onLogin, onConfigure }) => {
                             )}
                         </motion.div>
                     </div>
+                ) : isAuthenticated ? (
+                    <div className="flex items-center gap-2 pl-4 border-l border-[var(--color-border)]">
+                        <div className="w-3 h-3 rounded-full border-2 border-lime-400 border-t-transparent animate-spin"></div>
+                        <span className="text-xs text-[var(--color-text-muted)] animate-pulse">Loading Profile...</span>
+                    </div>
                 ) : (
                     <button
                         onClick={onLogin}
                         className="btn btn-primary text-sm py-1.5 px-4 rounded-full"
                     >
                         Login
+                    </button>
+                )}
+
+                {/* Logout Button - Only show when user is authenticated */}
+                {user && (
+                    <button
+                        onClick={onLogout}
+                        className="p-2 rounded-full hover:bg-red-500/10 text-[var(--color-text-muted)] hover:text-red-400 transition-colors ml-2"
+                        title="Logout"
+                    >
+                        <LogOut className="w-5 h-5" />
                     </button>
                 )}
             </div>

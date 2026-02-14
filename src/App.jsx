@@ -91,8 +91,20 @@ function App() {
             setDirectToken(apsService.accessToken); // Pre-fill to show what was there
           } else {
             setIsAuthenticated(true);
-            const profile = await apsService.getUserProfile();
-            setUser(profile);
+            try {
+              const profile = await apsService.getUserProfile();
+              if (profile) {
+                setUser(profile);
+              } else {
+                console.warn("Failed to fetch user profile, but token is valid");
+                // Set a minimal user object to prevent infinite loading
+                setUser({ userName: "User", emailId: "" });
+              }
+            } catch (error) {
+              console.error("Error fetching profile:", error);
+              // Set a minimal user object to prevent infinite loading
+              setUser({ userName: "User", emailId: "" });
+            }
           }
         }
       }
@@ -142,7 +154,13 @@ function App() {
             />
 
             <div className={`flex-1 flex flex-col transition-all duration-300 ease-in-out ${sidebarCollapsed ? 'ml-16' : 'ml-64'}`}>
-              <Header user={user} onLogin={() => apsService.login()} onConfigure={() => setIsConfigOpen(true)} />
+              <Header
+                user={user}
+                isAuthenticated={isAuthenticated}
+                onLogin={() => apsService.login()}
+                onLogout={() => apsService.logout()}
+                onConfigure={() => setIsConfigOpen(true)}
+              />
 
               <ApsConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} />
 

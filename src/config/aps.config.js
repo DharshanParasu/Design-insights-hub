@@ -11,8 +11,8 @@ const getStoredConfig = () => {
         // Prioritize local storage, then env, then placeholder
         clientId: customId || import.meta.env.VITE_APS_CLIENT_ID || 'YOUR_CLIENT_ID_HERE',
         clientSecret: customSecret || import.meta.env.VITE_APS_CLIENT_SECRET || 'YOUR_CLIENT_SECRET_HERE',
-        callbackUrl: customCallback || import.meta.env.VITE_APS_REDIRECT_URL || `${window.location.origin}/api/auth/callback`,
-        scopes: ['data:read', 'viewables:read'],
+        callbackUrl: customCallback || import.meta.env.VITE_APS_REDIRECT_URL || `${window.location.origin}/`,
+        scopes: ['data:read', 'viewables:read', 'data:write', 'data:create', 'data:search', 'account:read'],
         environment: 'AutodeskProduction'
     };
 };

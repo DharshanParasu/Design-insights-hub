@@ -11,6 +11,10 @@ class APSService {
     // --- 3-Legged OAuth Methods ---
 
     login() {
+        // Save current path for redirect after login
+        const currentPath = window.location.pathname + window.location.search;
+        localStorage.setItem('aps_redirect_path', currentPath);
+
         const { clientId, callbackUrl, scopes } = apsConfig;
         const url = `https://developer.api.autodesk.com/authentication/v2/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(callbackUrl)}&scope=${encodeURIComponent(scopes.join(' '))}`;
         window.location.assign(url);
@@ -66,8 +70,10 @@ class APSService {
                 localStorage.setItem('aps_access_token', this.accessToken);
                 localStorage.setItem('aps_token_expiry', this.tokenExpiry.toString());
 
-                // Clear query params and redirect to root
-                window.history.replaceState(null, null, '/');
+                // Restore original path if exists, otherwise go to root
+                const redirectPath = localStorage.getItem('aps_redirect_path') || '/';
+                localStorage.removeItem('aps_redirect_path');
+                window.location.href = redirectPath;
                 return true;
             } catch (error) {
                 console.error('Error during token exchange:', error);
@@ -94,11 +100,27 @@ class APSService {
 
     // Get access token (prioritizes 3-legged user token)
     async getAccessToken() {
-        // Return null if expired to force re-auth in logic, 
-        // but we'll use isTokenExpired for UI signaling
         if (this.isTokenExpired()) {
             return null;
         }
+
+        // Diagnostic: Log scopes if not already logged
+        if (this.accessToken && !window._aps_scopes_logged) {
+            try {
+                const parts = this.accessToken.split('.');
+                if (parts.length === 3) {
+                    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+                    console.log('--- APS Token Diagnostics ---');
+                    console.log('Client ID:', payload.client_id);
+                    console.log('Scopes:', payload.scope);
+                    console.log('---------------------------');
+                    window._aps_scopes_logged = true;
+                }
+            } catch (e) {
+                console.warn('Failed to decode token for diagnostics');
+            }
+        }
+
         return this.accessToken;
     }
 
@@ -112,6 +134,15 @@ class APSService {
         this.tokenExpiry = null;
         localStorage.removeItem('aps_access_token');
         localStorage.removeItem('aps_token_expiry');
+    }
+
+    logout() {
+        // Clear all authentication data
+        this.clearToken();
+        localStorage.removeItem('aps_redirect_path');
+
+        // Redirect to home page
+        window.location.href = '/';
     }
 
     // --- Data Management API Methods ---
@@ -158,6 +189,248 @@ class APSService {
         if (!response.ok) throw new Error('Failed to fetch folder contents');
         const data = await response.json();
         return data.data;
+    }
+
+    // --- File Upload & Folder Management ---
+
+    async findOrCreateFolder(projectId, parentFolderId, folderName) {
+        const token = await this.getAccessToken();
+        if (!token) throw new Error('Not authenticated');
+
+        // 1. Try to find the folder
+        const contents = await this.getFolderContents(projectId, parentFolderId);
+        const folder = contents.find(item =>
+            item.attributes.displayName === folderName &&
+            item.type === 'folders'
+        );
+
+        if (folder) return folder.id;
+
+        // 2. Create if not found
+        const response = await fetch(`https://developer.api.autodesk.com/data/v1/projects/${projectId}/folders`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                jsonapi: { version: '1.0' },
+                data: {
+                    type: 'folders',
+                    attributes: {
+                        name: folderName,
+                        extension: {
+                            type: 'folders:autodesk.bim360:Folder',
+                            version: '1.0'
+                        }
+                    },
+                    relationships: {
+                        parent: {
+                            data: { type: 'folders', id: parentFolderId }
+                        }
+                    }
+                }
+            })
+        });
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            console.error('Folder creation failed:', err);
+            const detail = err.errors?.[0]?.detail || response.statusText;
+            throw new Error(`Failed to create folder: ${detail}`);
+        }
+
+        const data = await response.json();
+        return data.data.id;
+    }
+
+    async createStorageObject(projectId, folderId, fileName) {
+        const token = await this.getAccessToken();
+        if (!token) throw new Error('Not authenticated');
+
+        const response = await fetch(`https://developer.api.autodesk.com/data/v1/projects/${projectId}/storage`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                jsonapi: { version: '1.0' },
+                data: {
+                    type: 'objects',
+                    attributes: {
+                        name: fileName
+                    },
+                    relationships: {
+                        target: {
+                            data: { type: 'folders', id: folderId }
+                        }
+                    }
+                }
+            })
+        });
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            console.error('Storage creation failed:', err);
+            const detail = err.errors?.[0]?.detail || response.statusText;
+            throw new Error(`Failed to create storage object: ${detail}`);
+        }
+        const data = await response.json();
+        return data.data.id; // storageId
+    }
+
+    async uploadToSignedUrl(storageId, content) {
+        const token = await this.getAccessToken();
+        if (!token) throw new Error('Not authenticated');
+
+        const bucketKey = storageId.split('/')[0].split(':')[3];
+        const objectId = storageId.split('/')[1];
+
+        // 1. Get Signed S3 Upload URL
+        const signedRes = await fetch(`https://developer.api.autodesk.com/oss/v2/buckets/${bucketKey}/objects/${objectId}/signeds3upload`, {
+            headers: { 'Authorization': `Bearer ${token}` }
+        });
+
+        if (!signedRes.ok) {
+            const err = await signedRes.json().catch(() => ({}));
+            console.error('Failed to get signed upload URL:', err);
+            const detail = err.errors?.[0]?.detail || signedRes.statusText;
+            throw new Error(`Failed to get signed upload URL: ${detail}`);
+        }
+        const signedData = await signedRes.json();
+
+        // 2. Upload content
+        const uploadRes = await fetch(signedData.urls[0], {
+            method: 'PUT',
+            body: typeof content === 'string' ? content : JSON.stringify(content)
+        });
+
+        if (!uploadRes.ok) {
+            const detail = await uploadRes.text().catch(() => uploadRes.statusText);
+            console.error('S3 upload failed:', detail);
+            throw new Error(`S3 upload failed: ${detail}`);
+        }
+
+        // 3. Complete upload
+        const completeRes = await fetch(`https://developer.api.autodesk.com/oss/v2/buckets/${bucketKey}/objects/${objectId}/signeds3upload`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ uploadKey: signedData.uploadKey })
+        });
+
+        if (!completeRes.ok) {
+            const detail = await completeRes.text().catch(() => completeRes.statusText);
+            console.error('Failed to complete upload:', detail);
+            throw new Error(`Failed to complete upload: ${detail}`);
+        }
+        return true;
+    }
+
+    async createFirstVersion(projectId, folderId, fileName, storageId) {
+        const token = await this.getAccessToken();
+        if (!token) throw new Error('Not authenticated');
+
+        const response = await fetch(`https://developer.api.autodesk.com/data/v1/projects/${projectId}/items`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                jsonapi: { version: '1.0' },
+                data: {
+                    type: 'items',
+                    attributes: {
+                        displayName: fileName,
+                        extension: {
+                            type: 'items:autodesk.bim360:File',
+                            version: '1.0'
+                        }
+                    },
+                    relationships: {
+                        tip: {
+                            data: { type: 'versions', id: '1' }
+                        },
+                        parent: {
+                            data: { type: 'folders', id: folderId }
+                        }
+                    }
+                },
+                included: [
+                    {
+                        type: 'versions',
+                        id: '1',
+                        attributes: {
+                            name: fileName,
+                            extension: {
+                                type: 'versions:autodesk.bim360:File',
+                                version: '1.0'
+                            }
+                        },
+                        relationships: {
+                            storage: {
+                                data: { type: 'objects', id: storageId }
+                            }
+                        }
+                    }
+                ]
+            })
+        });
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            console.error('Create item failed:', err);
+            const detail = err.errors?.[0]?.detail || response.statusText;
+            throw new Error(`Failed to create item: ${detail}`);
+        }
+        const data = await response.json();
+        return data.data.id; // itemId
+    }
+
+    async createNewVersion(projectId, itemId, fileName, storageId) {
+        const token = await this.getAccessToken();
+        if (!token) throw new Error('Not authenticated');
+
+        const response = await fetch(`https://developer.api.autodesk.com/data/v1/projects/${projectId}/versions`, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({
+                jsonapi: { version: '1.0' },
+                data: {
+                    type: 'versions',
+                    attributes: {
+                        name: fileName,
+                        extension: {
+                            type: 'versions:autodesk.bim360:File',
+                            version: '1.0'
+                        }
+                    },
+                    relationships: {
+                        item: {
+                            data: { type: 'items', id: itemId }
+                        },
+                        storage: {
+                            data: { type: 'objects', id: storageId }
+                        }
+                    }
+                }
+            })
+        });
+
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            console.error('New version creation failed:', err);
+            const detail = err.errors?.[0]?.detail || response.statusText;
+            throw new Error(`Failed to create new version: ${detail}`);
+        }
+        return true;
     }
 
     async downloadFile(urn) {

@@ -998,12 +998,27 @@ class AnalyticsService {
      * @param {Array} rules - Array of validation rules { property, operator, value }
      * @returns {Promise<Object>} Audit results including pass rates and failing dbIds
      */
-    async runModelAudit(viewer, rules) {
-        if (!viewer || !viewer.model || !rules || rules.length === 0) {
-            return { totalElements: 0, results: [], overallScore: 0 };
+    async runModelAudit(viewer, checksInput) {
+        if (!viewer || !viewer.model || !checksInput || checksInput.length === 0) {
+            return { totalElements: 0, sets: [], overallScore: 0 };
         }
 
-        console.log(`[Analytics] Running audit with ${rules.length} rules...`);
+        // Normalize Input: Convert flat rules to a single "Default Set" if necessary
+        let checkSets = [];
+        if (checksInput[0].rules || checksInput[0].name) {
+            // It's already a Rule Set (has 'rules' array or 'name')
+            checkSets = checksInput;
+        } else {
+            // Legacy: It's a flat array of rules
+            checkSets = [{
+                id: 'default',
+                name: 'General Rules',
+                rules: checksInput,
+                filters: { logic: 'and', conditions: [] }
+            }];
+        }
+
+        console.log(`[Analytics] Running audit with ${checkSets.length} Rule Sets...`);
         const instanceTree = viewer.model.getInstanceTree();
         if (!instanceTree) return { error: 'Instance tree not ready' };
 
@@ -1012,128 +1027,183 @@ class AnalyticsService {
             if (instanceTree.getChildCount(dbId) === 0) allDbIds.push(dbId);
         }, true);
 
-        // Collect all target properties (rule properties + filter properties from nested groups)
-        const ruleProperties = rules.map(r => r.property);
-        const filterProperties = [];
-        const collectFilterProps = (group) => {
-            if (!group || !group.conditions) return;
-            group.conditions.forEach(c => {
-                if (c.logic) collectFilterProps(c);
-                else if (c.property) filterProperties.push(c.property);
-            });
+        // Helper to collect all properties needed for a Set (Set filters + Rule properties + Rule filters)
+        const getSetProperties = (set) => {
+            const props = new Set();
+
+            // Helper to collect from filter groups
+            const collectFromGroup = (group) => {
+                if (!group || !group.conditions) return;
+                group.conditions.forEach(c => {
+                    if (c.logic) collectFromGroup(c);
+                    else if (c.property) props.add(c.property);
+                });
+            };
+
+            // Set Filters
+            collectFromGroup(set.filters);
+
+            // Rules
+            if (set.rules) {
+                set.rules.forEach(r => {
+                    props.add(r.property);
+                    collectFromGroup(r.filters);
+                });
+            }
+            return Array.from(props);
         };
-        rules.forEach(r => collectFilterProps(r.filters));
-        const targetProperties = [...new Set([...ruleProperties, ...filterProperties])];
+
+        // Helper for recursive filter matching
+        const evaluateFilterGroup = (elementProps, group) => {
+            const { logic = 'and', conditions = [] } = group || {};
+            if (!conditions || conditions.length === 0) return true;
+
+            const conditionMatchResults = conditions.map(cond => {
+                if (cond.logic) {
+                    return evaluateFilterGroup(elementProps, cond);
+                } else {
+                    const prop = elementProps.find(p => p.displayName === cond.property);
+                    const val = prop ? prop.displayValue : null;
+                    const sVal = String(val || '').trim();
+                    const targetVal = cond.value;
+
+                    if (cond.operator === 'exists') {
+                        return val !== null && val !== undefined && String(val).trim() !== '';
+                    } else if (cond.operator === 'regex') {
+                        try {
+                            const cRegex = new RegExp(cond.value, 'i');
+                            return cRegex.test(sVal);
+                        } catch (e) { return false; }
+                    } else if (cond.operator === 'equals') {
+                        if (Array.isArray(targetVal)) {
+                            return targetVal.some(v => String(v).trim().toLowerCase() === sVal.toLowerCase());
+                        }
+                        return sVal.toLowerCase() === String(targetVal || '').trim().toLowerCase();
+                    } else if (cond.operator === 'not_equals') {
+                        if (Array.isArray(targetVal)) {
+                            return !targetVal.some(v => String(v).trim().toLowerCase() === sVal.toLowerCase());
+                        }
+                        return sVal.toLowerCase() !== String(targetVal || '').trim().toLowerCase();
+                    }
+                    return true;
+                }
+            });
+
+            return logic === 'and' ? conditionMatchResults.every(r => r === true) : conditionMatchResults.some(r => r === true);
+        };
 
         return new Promise((resolve) => {
-            viewer.model.getBulkProperties(allDbIds, targetProperties, (results) => {
-                // Helper for recursive filter matching
-                const evaluateFilterGroup = (elementProps, group) => {
-                    const { logic = 'and', conditions = [] } = group;
-                    if (conditions.length === 0) return true;
+            // We process Sets sequentially or in parallel? Parallel is fine as they are independent.
+            // However, bulk properties fetch for ALL dbIds * ALL unique properties across ALL sets might be heavy.
+            // Strategy: Fetch ALL properties unique across ALL sets in one go? 
+            // Or fetch per Set? 
+            // Fetching per Set allows "drill down" isolation but might re-fetch same data.
+            // Fetching all at once is most efficient for the Viewer.
 
-                    const conditionMatchResults = conditions.map(cond => {
-                        if (cond.logic) {
-                            // Recursive call for nested group
-                            return evaluateFilterGroup(elementProps, cond);
-                        } else {
-                            // Leaf condition evaluation
-                            const prop = elementProps.find(p => p.displayName === cond.property);
-                            const val = prop ? prop.displayValue : null;
+            const allNeededProps = new Set(['Name']); // always fetch Name
+            checkSets.forEach(set => {
+                getSetProperties(set).forEach(p => allNeededProps.add(p));
+            });
+            const unifiedPropList = Array.from(allNeededProps);
 
-                            const sVal = String(val || '').trim();
-                            const targetVal = cond.value;
+            viewer.model.getBulkProperties(allDbIds, unifiedPropList, (results) => {
+                const processSet = (set) => {
+                    const setResults = {
+                        id: set.id,
+                        name: set.name,
+                        description: set.description,
+                        rules: [],
+                        score: 0,
+                        totalChecked: 0
+                    };
 
-                            if (cond.operator === 'exists') {
-                                return val !== null && val !== undefined && String(val).trim() !== '';
-                            } else if (cond.operator === 'regex') {
-                                try {
-                                    const cRegex = new RegExp(cond.value, 'i');
-                                    return cRegex.test(sVal);
-                                } catch (e) { return false; }
-                            } else if (cond.operator === 'equals') {
-                                if (Array.isArray(targetVal)) {
-                                    return targetVal.some(v => String(v).trim().toLowerCase() === sVal.toLowerCase());
-                                }
-                                return sVal.toLowerCase() === String(targetVal || '').trim().toLowerCase();
-                            } else if (cond.operator === 'not_equals') {
-                                if (Array.isArray(targetVal)) {
-                                    return !targetVal.some(v => String(v).trim().toLowerCase() === sVal.toLowerCase());
-                                }
-                                return sVal.toLowerCase() !== String(targetVal || '').trim().toLowerCase();
-                            }
-                            return true;
-                        }
-                    });
+                    const setRules = set.rules || [];
+                    if (setRules.length === 0) return setResults;
 
-                    return logic === 'and' ? conditionMatchResults.every(r => r === true) : conditionMatchResults.some(r => r === true);
-                };
-
-                const auditResults = rules.map(rule => {
-                    const failingDbIds = [];
-                    const passingDbIds = [];
+                    // 1. Identify Elements in Scope for this Set
+                    // (Apply Set-Level Filters)
+                    const scopeDbIds = [];
                     const ignoredDbIds = [];
-                    const regex = rule.operator === 'regex' ? new RegExp(rule.value) : null;
 
                     results.forEach(res => {
-                        // 1. Evaluate Filters
-                        const isApplicable = evaluateFilterGroup(res.properties, rule.filters || { logic: 'and', conditions: [] });
-
-                        if (!isApplicable) {
-                            ignoredDbIds.push(res.dbId);
-                            return;
-                        }
-
-                        // 2. Perform Audit
-                        const prop = res.properties.find(p => p.displayName === rule.property);
-                        const val = prop ? prop.displayValue : null;
-                        let passed = false;
-
-                        if (rule.operator === 'exists') {
-                            passed = val !== null && val !== undefined && String(val).trim() !== '';
-                        } else if (rule.operator === 'regex') {
-                            passed = regex ? regex.test(String(val || '')) : true;
-                        }
-
-                        if (passed) {
-                            passingDbIds.push(res.dbId);
+                        if (evaluateFilterGroup(res.properties, set.filters)) {
+                            scopeDbIds.push(res);
                         } else {
-                            failingDbIds.push(res.dbId);
+                            ignoredDbIds.push(res.dbId);
                         }
                     });
 
-                    const applicableCount = passingDbIds.length + failingDbIds.length;
-                    const passRate = applicableCount > 0 ? (passingDbIds.length / applicableCount) * 100 : 100;
+                    setResults.totalChecked = scopeDbIds.length;
 
-                    return {
-                        id: rule.id,
-                        property: rule.property,
-                        operator: rule.operator,
-                        value: rule.value,
-                        pass: passingDbIds.length,
-                        fail: failingDbIds.length,
-                        ignored: ignoredDbIds.length,
-                        passRate: Math.round(passRate),
-                        failingDbIds: failingDbIds,
-                        passingDbIds: passingDbIds,
-                        ignoredDbIds: ignoredDbIds
-                    };
-                });
+                    // 2. Run Rules on Scope Elements
+                    setResults.rules = setRules.map(rule => {
+                        const passingDbIds = [];
+                        const failingDbIds = [];
+                        const ruleRegex = rule.operator === 'regex' ? new RegExp(rule.value, 'i') : null;
 
-                const averagePassRate = auditResults.length > 0
-                    ? auditResults.reduce((acc, curr) => acc + curr.passRate, 0) / auditResults.length
-                    : 100;
+                        scopeDbIds.forEach(res => {
+                            // Apply Rule-Level Filters (if any)
+                            if (rule.filters && rule.filters.conditions && rule.filters.conditions.length > 0) {
+                                if (!evaluateFilterGroup(res.properties, rule.filters)) {
+                                    return; // Skip this element for this rule
+                                }
+                            }
+
+                            const prop = res.properties.find(p => p.displayName === rule.property);
+                            const val = prop ? prop.displayValue : null;
+                            let passed = false;
+
+                            if (rule.operator === 'exists') {
+                                passed = val !== null && val !== undefined && String(val).trim() !== '';
+                            } else if (rule.operator === 'regex') {
+                                passed = ruleRegex ? ruleRegex.test(String(val || '')) : true;
+                            }
+
+                            if (passed) passingDbIds.push(res.dbId);
+                            else failingDbIds.push(res.dbId);
+                        });
+
+                        const applicable = passingDbIds.length + failingDbIds.length;
+                        return {
+                            id: rule.id,
+                            property: rule.property,
+                            operator: rule.operator,
+                            value: rule.value,
+                            pass: passingDbIds.length,
+                            fail: failingDbIds.length,
+                            passRate: applicable > 0 ? (passingDbIds.length / applicable) * 100 : 100,
+                            passingDbIds,
+                            failingDbIds
+                        };
+                    });
+
+                    // Set Score = Average of Rule Pass Rates
+                    const totalRate = setResults.rules.reduce((acc, r) => acc + r.passRate, 0);
+                    setResults.score = setResults.rules.length > 0 ? Math.round(totalRate / setResults.rules.length) : 0;
+
+                    return setResults;
+                };
+
+                const setReports = checkSets.map(processSet);
+
+                // Overall Score = specific logic or just average of sets?
+                // Let's weighted average by number of rules? Or just average of set scores.
+                // Simple average for now.
+                const totalScore = setReports.reduce((acc, s) => acc + s.score, 0);
+                const overallScore = setReports.length > 0 ? Math.round(totalScore / setReports.length) : 0;
 
                 const report = {
                     timestamp: Date.now(),
                     totalElements: allDbIds.length,
-                    results: auditResults,
-                    overallScore: Math.round(averagePassRate),
+                    results: [], // Legacy compat: empty or flat list? Let's leave empty to force UI update.
+                    sets: setReports,
+                    overallScore: overallScore,
                     allDbIds: allDbIds
                 };
 
                 this.lastAuditResult = report;
                 resolve(report);
+
             }, (err) => {
                 console.error("[Analytics] Audit property fetch failed", err);
                 resolve({ error: 'Failed to fetch properties' });
