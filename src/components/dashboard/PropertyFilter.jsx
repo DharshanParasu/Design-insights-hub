@@ -259,11 +259,17 @@ const PropertyFilter = ({ config, viewer, onDataClick, scopedDbIds, masterData, 
                                                     borderBottom: '1px solid var(--color-border)',
                                                     background: selectedValues.includes(val) ? 'var(--color-primary-faded, rgba(29, 185, 84, 0.1))' : 'transparent',
                                                 }}>
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={selectedValues.includes(val)}
-                                                        onChange={() => handleValueToggle(val)}
-                                                    />
+                                                    <div className="relative flex items-center justify-center">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={selectedValues.includes(val)}
+                                                            onChange={() => handleValueToggle(val)}
+                                                            className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-base)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+                                                        />
+                                                        <svg className="absolute w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                                                            <polyline points="20 6 9 17 4 12" />
+                                                        </svg>
+                                                    </div>
                                                     <span style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                         {val}
                                                     </span>

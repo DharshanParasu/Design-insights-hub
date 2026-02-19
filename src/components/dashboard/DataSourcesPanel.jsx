@@ -1236,26 +1236,32 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                                             <div style={{ marginTop: '8px', maxHeight: '150px', overflowY: 'auto', display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '4px' }}>
                                                 {Object.keys(masterData[0] || {}).map(key => (
                                                     <label key={key} style={{ display: 'flex', alignItems: 'center', gap: '4px', fontSize: '11px', background: 'var(--color-bg-elevated)', padding: '2px 6px', borderRadius: '4px', cursor: 'pointer' }}>
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={visibleColumns.length === 0 || visibleColumns.includes(key)}
-                                                            onChange={(e) => {
-                                                                const isChecked = e.target.checked;
-                                                                let newCols = [...visibleColumns];
-                                                                if (newCols.length === 0) {
-                                                                    // If empty (showing all), initialize with all EXCEPT the one being unchecked if that's the case
-                                                                    // But simpler: just add all current keys then toggle
-                                                                    newCols = Object.keys(masterData[0]);
-                                                                }
+                                                        <div className="relative flex items-center justify-center">
+                                                            <input
+                                                                type="checkbox"
+                                                                checked={visibleColumns.length === 0 || visibleColumns.includes(key)}
+                                                                onChange={(e) => {
+                                                                    const isChecked = e.target.checked;
+                                                                    let newCols = [...visibleColumns];
+                                                                    if (newCols.length === 0) {
+                                                                        // If empty (showing all), initialize with all EXCEPT the one being unchecked if that's the case
+                                                                        // But simpler: just add all current keys then toggle
+                                                                        newCols = Object.keys(masterData[0]);
+                                                                    }
 
-                                                                if (isChecked) {
-                                                                    if (!newCols.includes(key)) newCols.push(key);
-                                                                } else {
-                                                                    newCols = newCols.filter(c => c !== key);
-                                                                }
-                                                                setVisibleColumns(newCols);
-                                                            }}
-                                                        />
+                                                                    if (isChecked) {
+                                                                        if (!newCols.includes(key)) newCols.push(key);
+                                                                    } else {
+                                                                        newCols = newCols.filter(c => c !== key);
+                                                                    }
+                                                                    setVisibleColumns(newCols);
+                                                                }}
+                                                                className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-base)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+                                                            />
+                                                            <svg className="absolute w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                                                                <polyline points="20 6 9 17 4 12" />
+                                                            </svg>
+                                                        </div>
                                                         {key}
                                                     </label>
                                                 ))}

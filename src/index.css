@@ -24,6 +24,7 @@
   --color-hover: rgba(255, 255, 255, 0.05);
   --color-primary: #84cc16;
   /* lime-500 */
+  --color-primary-fg: #000000;
   --color-primary-hover: #a3e635;
   /* lime-400 */
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -2px rgba(0, 0, 0, 0.1);
@@ -54,6 +55,7 @@
   --color-hover: rgba(0, 0, 0, 0.04);
   --color-primary: #65a30d;
   /* lime-600 */
+  --color-primary-fg: #ffffff;
   --color-primary-hover: #4d7c0f;
   /* lime-700 */
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
@@ -144,7 +146,7 @@ body {
 
 .btn-primary {
   background: var(--color-primary, #646cff);
-  color: white;
+  color: var(--color-primary-fg, white);
 }
 
 .btn-primary:hover {

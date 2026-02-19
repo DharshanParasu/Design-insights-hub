@@ -76,6 +76,13 @@ const DashboardBuilder = () => {
     const navigate = useNavigate();
     const { projectId, id } = useParams();
     const { theme } = useTheme();
+
+    // Theme-aware accent colors (lime in dark, indigo in light)
+    const accentColor = theme === 'light' ? '#6366f1' : '#a3e635';
+    const accentBg10 = theme === 'light' ? 'rgba(99, 102, 241, 0.1)' : 'rgba(163, 230, 53, 0.1)';
+    const accentBg20 = theme === 'light' ? 'rgba(99, 102, 241, 0.2)' : 'rgba(163, 230, 53, 0.2)';
+    const accentBg30 = theme === 'light' ? 'rgba(99, 102, 241, 0.3)' : 'rgba(163, 230, 53, 0.3)';
+
     const [dashboardName, setDashboardName] = useState('New Dashboard');
     const [dashboardDescription, setDashboardDescription] = useState('');
 
@@ -651,7 +658,11 @@ const DashboardBuilder = () => {
                 let results = syncResult.results || [];
 
                 // 4. Apply Schema Transformations (Aliasing & Typing)
-                if (updatedProjectData.schemaConfig && updatedProjectData.schemaConfig.properties) {
+                // Only apply if schema actually has defined properties. If empty, show raw data.
+                if (updatedProjectData.schemaConfig &&
+                    updatedProjectData.schemaConfig.properties &&
+                    Object.keys(updatedProjectData.schemaConfig.properties).length > 0) {
+
                     console.log('[Builder] Applying Schema Transformations...');
                     const schemaProps = Object.values(updatedProjectData.schemaConfig.properties).filter(p => p.include);
 
@@ -780,7 +791,7 @@ const DashboardBuilder = () => {
                         </div>
                     )}
 
-                    <div className={`w-full ${isFullScreen ? 'h-full' : 'h-[calc(100vh-140px)]'} visible opacity-100 overflow-hidden flex flex-col`}>
+                    <div className={`w-full h-full visible opacity-100 overflow-hidden flex flex-col`}>
                         {/* Header Section (Info + Warnings) */}
                         <div style={{
                             padding: '20px 40px 10px 40px',
@@ -869,39 +880,29 @@ const DashboardBuilder = () => {
                                     </button>
 
                                     {/* Interaction Sync Toggle */}
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '6px 12px', background: 'var(--color-bg-base)', borderRadius: '20px', border: '1px solid var(--color-border)' }}>
-                                        <label style={{ fontSize: '12px', fontWeight: '600', color: globalSync ? 'var(--color-primary)' : 'var(--color-text-muted)', cursor: 'pointer' }}>
-                                            ⚡ SYNC
-                                        </label>
-                                        <div
-                                            onClick={() => {
-                                                const newState = !globalSync;
-                                                setGlobalSync(newState);
-                                                if (!newState) setCurrentSelection([]); // Clear selection when turning off
-                                            }}
-                                            style={{
-                                                width: '32px',
-                                                height: '18px',
-                                                background: globalSync ? 'var(--color-primary)' : 'var(--color-bg-base)',
-                                                borderRadius: '10px',
-                                                position: 'relative',
-                                                cursor: 'pointer',
-                                                border: '1px solid var(--color-border)',
-                                                transition: 'all 0.2s'
-                                            }}
-                                        >
-                                            <div style={{
-                                                width: '14px',
-                                                height: '14px',
-                                                background: 'white',
-                                                borderRadius: '50%',
-                                                position: 'absolute',
-                                                top: '1px',
-                                                left: globalSync ? '15px' : '1px',
-                                                transition: 'all 0.2s'
-                                            }} />
+                                    <label
+                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full border cursor-pointer select-none transition-all ${globalSync ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-md' : 'bg-[var(--color-bg-base)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)]'}`}
+                                        title="Sync selection across all charts"
+                                    >
+                                        <div className="relative flex items-center justify-center">
+                                            <input
+                                                type="checkbox"
+                                                checked={globalSync}
+                                                onChange={(e) => {
+                                                    setGlobalSync(e.target.checked);
+                                                    if (!e.target.checked) setCurrentSelection([]); // Clear selection when turning off
+                                                }}
+                                                className="peer appearance-none w-4 h-4 rounded border border-current bg-transparent checked:bg-white checked:border-white transition-all cursor-pointer"
+                                            />
+                                            <svg
+                                                className="absolute w-3 h-3 text-[var(--color-primary)] opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"
+                                                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"
+                                            >
+                                                <polyline points="20 6 9 17 4 12" />
+                                            </svg>
                                         </div>
-                                    </div>
+                                        <span className="text-xs font-bold tracking-wide">SYNC</span>
+                                    </label>
                                     <div style={{ display: 'flex', gap: 'var(--spacing-md)', flexShrink: 0 }}>
                                         <button
                                             onClick={toggleFullScreen}
@@ -1363,17 +1364,22 @@ const DashboardBuilder = () => {
                                                                         const isChecked = currentAttrs.includes(p);
                                                                         return (
                                                                             <label key={p} className="flex items-center gap-2 p-1.5 hover:bg-[var(--color-hover)] rounded cursor-pointer text-[11px] text-[var(--color-text-base)]">
-                                                                                <input
-                                                                                    type="checkbox"
-                                                                                    checked={isChecked}
-                                                                                    onChange={(e) => {
-                                                                                        const newAttrs = e.target.checked
-                                                                                            ? [...currentAttrs, p]
-                                                                                            : currentAttrs.filter(a => a !== p);
-                                                                                        updateComponentConfig(selectedComponentId, { attributes: newAttrs });
-                                                                                    }}
-                                                                                    className="accent-indigo-500 w-3 h-3 rounded"
-                                                                                />
+                                                                                <div className="relative flex items-center justify-center">
+                                                                                    <input
+                                                                                        type="checkbox"
+                                                                                        checked={isChecked}
+                                                                                        onChange={(e) => {
+                                                                                            const newAttrs = e.target.checked
+                                                                                                ? [...currentAttrs, p]
+                                                                                                : currentAttrs.filter(a => a !== p);
+                                                                                            updateComponentConfig(selectedComponentId, { attributes: newAttrs });
+                                                                                        }}
+                                                                                        className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+                                                                                    />
+                                                                                    <svg className="absolute w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                                                                                        <polyline points="20 6 9 17 4 12" />
+                                                                                    </svg>
+                                                                                </div>
                                                                                 <span className="truncate">{p}</span>
                                                                             </label>
                                                                         );
@@ -1485,7 +1491,8 @@ const DashboardBuilder = () => {
                                                                                 <button
                                                                                     key={type}
                                                                                     onClick={() => updateComponentConfig(selectedComponentId, { aggregationType: type })}
-                                                                                    className={`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'bg-indigo-500 text-white shadow-sm ring-1 ring-white/10' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
+                                                                                    className={`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'shadow-sm ring-1 ring-white/10' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
+                                                                                    style={isActive ? { backgroundColor: accentColor, color: theme === 'light' ? '#fff' : '#000' } : {}}
                                                                                 >
                                                                                     {type}
                                                                                 </button>
@@ -1510,15 +1517,20 @@ const DashboardBuilder = () => {
 
                                                                 {/* Sync Colors Toggle */}
                                                                 {['pie', 'bar', 'line'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
-                                                                    <div className="flex items-center gap-2 cursor-pointer mt-1" onClick={() => {
-                                                                        const current = components.find(c => c.id === selectedComponentId)?.config.applyColorsToModel;
-                                                                        updateComponentConfig(selectedComponentId, { applyColorsToModel: !current });
-                                                                    }}>
-                                                                        <div className={`w-8 h-4.5 rounded-full relative transition-colors ${components.find(c => c.id === selectedComponentId)?.config.applyColorsToModel ? 'bg-indigo-500' : 'bg-white/10'}`}>
-                                                                            <div className={`w-3.5 h-3.5 bg-white rounded-full absolute top-0.5 transition-all ${components.find(c => c.id === selectedComponentId)?.config.applyColorsToModel ? 'left-[17px]' : 'left-[2px]'}`} />
+                                                                    <label className="flex items-center gap-2 cursor-pointer mt-1 select-none group">
+                                                                        <div className="relative flex items-center justify-center">
+                                                                            <input
+                                                                                type="checkbox"
+                                                                                checked={!!components.find(c => c.id === selectedComponentId)?.config.applyColorsToModel}
+                                                                                onChange={(e) => updateComponentConfig(selectedComponentId, { applyColorsToModel: e.target.checked })}
+                                                                                className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+                                                                            />
+                                                                            <svg className={`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                                                                                <polyline points="20 6 9 17 4 12" />
+                                                                            </svg>
                                                                         </div>
-                                                                        <span className="text-[11px] text-[var(--color-text-base)]">Sync colors to model</span>
-                                                                    </div>
+                                                                        <span className="text-[11px] text-[var(--color-text-base)] group-hover:text-[var(--color-text-highlight)] transition-colors">Sync colors to model</span>
+                                                                    </label>
                                                                 )}
                                                             </div>
                                                         )}
@@ -1535,7 +1547,8 @@ const DashboardBuilder = () => {
                                                                                 <button
                                                                                     key={mode}
                                                                                     onClick={() => updateComponentConfig(selectedComponentId, { displayMode: mode })}
-                                                                                    className={`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'bg-indigo-500 text-white shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
+                                                                                    className={`flex-1 py-1 text-[10px] font-bold rounded uppercase tracking-wider transition-all ${isActive ? 'shadow-sm' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-white/5'}`}
+                                                                                    style={isActive ? { backgroundColor: accentColor, color: theme === 'light' ? '#fff' : '#000' } : {}}
                                                                                 >
                                                                                     {mode}
                                                                                 </button>
@@ -1550,15 +1563,20 @@ const DashboardBuilder = () => {
                                                         {/* Add more setting controls as needed based on old logic */}
                                                         <div>
                                                             <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Display Format</label>
-                                                            <div className="flex items-center gap-2 cursor-pointer" onClick={() => {
-                                                                const current = components.find(c => c.id === selectedComponentId)?.config.exact;
-                                                                updateComponentConfig(selectedComponentId, { exact: current === undefined ? false : !current });
-                                                            }}>
-                                                                <div className={`w-8 h-4.5 rounded-full relative transition-colors ${(components.find(c => c.id === selectedComponentId)?.config.exact !== false) ? 'bg-indigo-500' : 'bg-white/10'}`}>
-                                                                    <div className={`w-3.5 h-3.5 bg-white rounded-full absolute top-0.5 transition-all ${(components.find(c => c.id === selectedComponentId)?.config.exact !== false) ? 'left-[17px]' : 'left-[2px]'}`} />
+                                                            <label className="flex items-center gap-2 cursor-pointer select-none group">
+                                                                <div className="relative flex items-center justify-center">
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        checked={components.find(c => c.id === selectedComponentId)?.config.exact !== false}
+                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { exact: e.target.checked })}
+                                                                        className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-elevated)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+                                                                    />
+                                                                    <svg className={`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                                                                        <polyline points="20 6 9 17 4 12" />
+                                                                    </svg>
                                                                 </div>
-                                                                <span className="text-[11px] text-[var(--color-text-base)]">Exact Numbers (no K/M)</span>
-                                                            </div>
+                                                                <span className="text-[11px] text-[var(--color-text-base)] group-hover:text-[var(--color-text-highlight)] transition-colors">Exact Numbers (no K/M)</span>
+                                                            </label>
                                                         </div>
                                                         <div>
                                                             <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Unit Override</label>
@@ -1576,7 +1594,7 @@ const DashboardBuilder = () => {
                                                         {/* Filters Section */}
                                                         <div className="flex flex-col gap-3 pb-8">
                                                             <div className="flex justify-between items-center">
-                                                                <label className="text-[10px] text-indigo-500 uppercase font-black tracking-widest">Filters</label>
+                                                                <label className="text-[10px] uppercase font-black tracking-widest" style={{ color: accentColor }}>Filters</label>
                                                                 <button
                                                                     onClick={() => {
                                                                         const comp = components.find(c => c.id === selectedComponentId);
@@ -1585,7 +1603,14 @@ const DashboardBuilder = () => {
                                                                             filters: [...currentFilters, { attribute: '', operator: 'equals', value: '' }]
                                                                         });
                                                                     }}
-                                                                    className="text-[10px] bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-500 px-2 py-1 rounded border border-indigo-500/20 transition-colors"
+                                                                    className="text-[10px] px-2 py-1 rounded transition-colors"
+                                                                    style={{
+                                                                        backgroundColor: accentBg10,
+                                                                        color: accentColor,
+                                                                        border: `1px solid ${accentBg20}`
+                                                                    }}
+                                                                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = accentBg20}
+                                                                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = accentBg10}
                                                                 >
                                                                     + ADD FILTER
                                                                 </button>
@@ -1593,7 +1618,7 @@ const DashboardBuilder = () => {
 
                                                             <div className="flex flex-col gap-2">
                                                                 {(components.find(c => c.id === selectedComponentId)?.config?.filters || []).map((filter, idx) => (
-                                                                    <div key={idx} className="bg-white/5 border border-white/10 rounded-lg p-2 flex flex-col gap-2 relative group">
+                                                                    <div key={idx} className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-lg p-2 flex flex-col gap-2 relative group">
                                                                         <button
                                                                             onClick={() => {
                                                                                 const currentFilters = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
@@ -1612,7 +1637,7 @@ const DashboardBuilder = () => {
                                                                                 currentFilters[idx].attribute = e.target.value;
                                                                                 updateComponentConfig(selectedComponentId, { filters: currentFilters });
                                                                             }}
-                                                                            className="w-full bg-black/40 border border-white/10 rounded px-2 py-1 text-[11px] text-white outline-none focus:border-indigo-500/30"
+                                                                            className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] outline-none"
                                                                         >
                                                                             <option value="">Attribute...</option>
                                                                             {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
@@ -1626,7 +1651,7 @@ const DashboardBuilder = () => {
                                                                                     currentFilters[idx].operator = e.target.value;
                                                                                     updateComponentConfig(selectedComponentId, { filters: currentFilters });
                                                                                 }}
-                                                                                className="w-24 bg-black/40 border border-white/10 rounded px-2 py-1 text-[11px] text-white outline-none"
+                                                                                className="w-24 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] outline-none"
                                                                             >
                                                                                 <option value="equals">is</option>
                                                                                 <option value="contains">contains</option>
@@ -1635,7 +1660,10 @@ const DashboardBuilder = () => {
 
                                                                             {/* Multi-select filter value picker */}
                                                                             <div className="flex-1 relative">
-                                                                                <div className="bg-black/40 border border-white/10 rounded px-2 py-1 text-[11px] text-white min-h-[24px] cursor-pointer hover:border-indigo-500/30 flex flex-wrap gap-1 items-center"
+                                                                                <div
+                                                                                    className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1 text-[11px] text-[var(--color-text-base)] min-h-[24px] cursor-pointer flex flex-wrap gap-1 items-center transition-colors"
+                                                                                    onMouseEnter={(e) => e.currentTarget.style.borderColor = accentBg30}
+                                                                                    onMouseLeave={(e) => e.currentTarget.style.borderColor = ''}
                                                                                     onClick={() => {
                                                                                         const current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
                                                                                         const newFilters = [...current];
@@ -1644,7 +1672,7 @@ const DashboardBuilder = () => {
                                                                                     }}>
                                                                                     {Array.isArray(filter.value) && filter.value.length > 0 ? (
                                                                                         filter.value.map(v => (
-                                                                                            <span key={v} className="bg-indigo-500/20 text-indigo-500 px-1 rounded flex items-center gap-1">
+                                                                                            <span key={v} className="px-1 rounded flex items-center gap-1" style={{ backgroundColor: accentBg20, color: accentColor }}>
                                                                                                 {v}
                                                                                                 <X size={8} className="cursor-pointer" onClick={(e) => {
                                                                                                     e.stopPropagation();
@@ -1656,38 +1684,51 @@ const DashboardBuilder = () => {
                                                                                             </span>
                                                                                         ))
                                                                                     ) : (
-                                                                                        <span className="text-white/40">{Array.isArray(filter.value) ? 'Select values...' : (filter.value || 'Value...')}</span>
+                                                                                        <span className="text-[var(--color-text-subdued)]">{Array.isArray(filter.value) ? 'Select values...' : (filter.value || 'Value...')}</span>
                                                                                     )}
                                                                                 </div>
 
                                                                                 {filter._showDropdown && filter.attribute && (
-                                                                                    <div className="absolute top-full left-0 right-0 mt-1 bg-[#1a1c1e] border border-white/20 rounded-lg shadow-2xl z-[200] max-h-48 overflow-y-auto p-1 backdrop-blur-md">
-                                                                                        {analyticsService.getUniqueValuesFromData(masterData || [], filter.attribute).map(val => (
-                                                                                            <div key={val}
-                                                                                                className={`px-2 py-1.5 rounded cursor-pointer text-[10px] hover:bg-white/10 transition-colors flex items-center gap-2 ${Array.isArray(filter.value) && filter.value.includes(val) ? 'text-indigo-500 bg-indigo-500/10' : 'text-white/70'}`}
-                                                                                                onClick={() => {
-                                                                                                    const current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
-                                                                                                    const newFilters = [...current];
-                                                                                                    const currentValues = Array.isArray(filter.value) ? filter.value : (filter.value ? [filter.value] : []);
+                                                                                    <div className="absolute top-full left-0 right-0 mt-1 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-lg shadow-2xl z-[200] max-h-48 overflow-y-auto p-1 backdrop-blur-md">
+                                                                                        {analyticsService.getUniqueValuesFromData(masterData || [], filter.attribute).map(val => {
+                                                                                            const isSelected = Array.isArray(filter.value) && filter.value.includes(val);
+                                                                                            return (
+                                                                                                <div key={val}
+                                                                                                    className="px-2 py-1.5 rounded cursor-pointer text-[10px] hover:bg-[var(--color-bg-press)] transition-colors flex items-center gap-2"
+                                                                                                    style={isSelected ? { color: accentColor, backgroundColor: accentBg10 } : { color: 'var(--color-text-muted)' }}
+                                                                                                    onClick={() => {
+                                                                                                        const current = components.find(c => c.id === selectedComponentId)?.config?.filters || [];
+                                                                                                        const newFilters = [...current];
+                                                                                                        const currentValues = Array.isArray(filter.value) ? filter.value : (filter.value ? [filter.value] : []);
 
-                                                                                                    if (currentValues.includes(val)) {
-                                                                                                        newFilters[idx].value = currentValues.filter(v => v !== val);
-                                                                                                    } else {
-                                                                                                        newFilters[idx].value = [...currentValues, val];
-                                                                                                    }
-                                                                                                    updateComponentConfig(selectedComponentId, { filters: newFilters });
-                                                                                                }}>
-                                                                                                <input
-                                                                                                    type="checkbox"
-                                                                                                    checked={Array.isArray(filter.value) && filter.value.includes(val)}
-                                                                                                    readOnly
-                                                                                                    className="w-3 h-3 rounded border-white/20 bg-black/40 accent-indigo-500 cursor-pointer"
-                                                                                                />
-                                                                                                <span className="truncate">{val}</span>
+                                                                                                        if (currentValues.includes(val)) {
+                                                                                                            newFilters[idx].value = currentValues.filter(v => v !== val);
+                                                                                                        } else {
+                                                                                                            newFilters[idx].value = [...currentValues, val];
+                                                                                                        }
+                                                                                                        updateComponentConfig(selectedComponentId, { filters: newFilters });
+                                                                                                    }}>
+                                                                                                    <div className="relative flex items-center justify-center">
+                                                                                                        <input
+                                                                                                            type="checkbox"
+                                                                                                            checked={isSelected}
+                                                                                                            readOnly
+                                                                                                            className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-base)] cursor-pointer transition-all"
+                                                                                                            style={{
+                                                                                                                backgroundColor: isSelected ? accentColor : undefined,
+                                                                                                                borderColor: isSelected ? accentColor : undefined
+                                                                                                            }}
+                                                                                                        />
+                                                                                                        <svg className={`absolute w-2.5 h-2.5 opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity ${theme === 'light' ? 'text-white' : 'text-black'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                                                                                                            <polyline points="20 6 9 17 4 12" />
+                                                                                                        </svg>
+                                                                                                    </div>
+                                                                                                    <span className="truncate">{val}</span>
 
 
-                                                                                            </div>
-                                                                                        ))}
+                                                                                                </div>
+                                                                                            );
+                                                                                        })}
                                                                                     </div>
                                                                                 )}
                                                                             </div>
@@ -1698,13 +1739,13 @@ const DashboardBuilder = () => {
 
                                                             {(components.find(c => c.id === selectedComponentId)?.config?.filters || []).length > 1 && (
                                                                 <div className="flex items-center gap-2 mt-1">
-                                                                    <span className="text-[9px] text-white/40 uppercase font-bold">Operator:</span>
+                                                                    <span className="text-[9px] text-[var(--color-text-subdued)] uppercase font-bold">Operator:</span>
                                                                     <button
                                                                         onClick={() => {
                                                                             const current = components.find(c => c.id === selectedComponentId)?.config?.logicalOperator || 'AND';
                                                                             updateComponentConfig(selectedComponentId, { logicalOperator: current === 'AND' ? 'OR' : 'AND' });
                                                                         }}
-                                                                        className="px-2 py-0.5 rounded bg-white/10 text-[9px] text-white font-bold hover:bg-white/20 transition-colors"
+                                                                        className="px-2 py-0.5 rounded bg-[var(--color-bg-highlight)] text-[9px] text-[var(--color-text-base)] font-bold hover:bg-[var(--color-bg-press)] transition-colors"
                                                                     >
                                                                         {components.find(c => c.id === selectedComponentId)?.config?.logicalOperator || 'AND'}
                                                                     </button>
@@ -1712,20 +1753,18 @@ const DashboardBuilder = () => {
                                                             )}
                                                         </div>
 
-                                                        {/* Global Sync Settings - Moved to Bottom */}
-                                                        <div className="flex flex-col gap-3 p-3 bg-white/5 rounded-lg border border-white/10">
-                                                            <div className="flex flex-col gap-1.5 border-l-2 border-indigo-500/30 pl-3">
-                                                                <label className="text-[10px] text-indigo-500 uppercase font-bold">Timeline Sync Property</label>
-                                                                <select
-                                                                    value={components.find(c => c.id === selectedComponentId)?.config.timelineDateAttribute || ''}
-                                                                    onChange={(e) => updateComponentConfig(selectedComponentId, { timelineDateAttribute: e.target.value })}
-                                                                    className="w-full bg-black/40 border border-white/10 rounded px-2 py-1.5 text-xs text-white focus:border-indigo-500/50 outline-none"
-                                                                >
-                                                                    <option value="">Auto-detect...</option>
-                                                                    {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
-                                                                </select>
-                                                                <p className="text-[9px] text-white/40 italic">When Global SYNC is ON, this widget will filter by this date property.</p>
-                                                            </div>
+                                                        {/* Global Sync Settings */}
+                                                        <div>
+                                                            <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block" style={{ color: accentColor }}>Timeline Sync Property</label>
+                                                            <select
+                                                                value={components.find(c => c.id === selectedComponentId)?.config.timelineDateAttribute || ''}
+                                                                onChange={(e) => updateComponentConfig(selectedComponentId, { timelineDateAttribute: e.target.value })}
+                                                                className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2 py-1.5 text-xs text-[var(--color-text-base)] outline-none"
+                                                            >
+                                                                <option value="">Auto-detect...</option>
+                                                                {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
+                                                            </select>
+                                                            <p className="text-[9px] text-[var(--color-text-subdued)] mt-1.5 italic">When Global SYNC is ON, this widget will filter by this date property.</p>
                                                         </div>
                                                     </div>
                                                 )}
@@ -1893,13 +1932,15 @@ const DashboardBuilder = () => {
                                     position: 'fixed',
                                     bottom: '24px',
                                     right: '24px',
-                                    width: '56px',
-                                    height: '56px',
-                                    borderRadius: '28px',
+                                    width: '48px',
+                                    height: '48px',
+                                    borderRadius: '24px',
                                     background: 'var(--color-primary)',
-                                    color: '#000',
+                                    color: theme === 'light' ? '#fff' : '#000',
                                     border: 'none',
-                                    boxShadow: '0 8px 32px rgba(29, 185, 84, 0.4)',
+                                    boxShadow: theme === 'light'
+                                        ? '0 8px 32px rgba(63, 50, 241, 0.4)'
+                                        : '0 8px 32px rgba(204, 246, 85, 0.4)',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
@@ -1908,7 +1949,7 @@ const DashboardBuilder = () => {
                                 }}
                                 title="AI Assistant"
                             >
-                                <MessageSquare className="w-6 h-6" />
+                                <MessageSquare className="w-5 h-5" />
                             </motion.button>
                         )}
                     </AnimatePresence>

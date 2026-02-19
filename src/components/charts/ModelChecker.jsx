@@ -176,7 +176,7 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
                 <Layers size={14} className="text-muted" opacity={0.5} />
             </div>
 
-            <DonutChart percent={set.score} size={80} strokeWidth={8} />
+            <DonutChart percent={set.score} size={110} strokeWidth={10} />
 
             <div style={{ textAlign: 'center' }}>
                 <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--color-text-base)', marginBottom: '4px' }}>{set.name}</div>
@@ -218,17 +218,26 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
                 <div style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: '140px' }} title={result.property}>
                     {result.property}
                 </div>
-                {result.pass === (result.pass + result.fail) ? (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-500" />
-                ) : result.passRate > 70 ? (
-                    <Info className="w-5 h-5 text-blue-400" />
-                ) : (
-                    <XCircle className="w-5 h-5 text-red-500" />
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                        onClick={(e) => { e.stopPropagation(); handleHighlightFailing(result.failingDbIds, result.passingDbIds, result.ignoredDbIds); }}
+                        className="p-1 rounded-md hover:bg-gray-100 dark:hover:bg-white/10 text-blue-500 transition-colors"
+                        title="Inspect All"
+                    >
+                        <Eye size={16} />
+                    </button>
+                    {result.pass === (result.pass + result.fail) ? (
+                        <CheckCircle2 className="w-5 h-5 text-emerald-500" />
+                    ) : result.passRate > 70 ? (
+                        <Info className="w-5 h-5 text-blue-400" />
+                    ) : (
+                        <XCircle className="w-5 h-5 text-red-500" />
+                    )}
+                </div>
             </div>
 
             <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0' }}>
-                <DonutChart percent={result.passRate} size={70} strokeWidth={6} />
+                <DonutChart percent={result.passRate} size={90} strokeWidth={8} />
             </div>
 
             <div style={{ fontSize: '11px', color: 'var(--color-text-muted)', textAlign: 'center' }}>
@@ -254,14 +263,17 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
                     <span style={{ fontWeight: '700' }}>{result.pass}</span>
                     <span>Pass</span>
                 </button>
+                <button
+                    onClick={() => handleHighlightFailing([], [], result.ignoredDbIds)}
+                    className="btn-xs"
+                    style={{ flex: 1, background: 'rgba(156, 163, 175, 0.1)', color: '#9ca3af', border: '1px solid rgba(156, 163, 175, 0.2)', fontSize: '10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '2px', padding: '4px' }}
+                    title="Isolate Excluded"
+                >
+                    <span style={{ fontWeight: '700' }}>{result.ignoredDbIds?.length || 0}</span>
+                    <span>Excluded</span>
+                </button>
+
             </div>
-            <button
-                onClick={() => handleHighlightFailing(result.failingDbIds, result.passingDbIds, result.ignoredDbIds)}
-                className="btn btn-primary btn-sm"
-                style={{ width: '100%', marginTop: '4px', fontSize: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}
-            >
-                <Eye size={12} /> Inspect
-            </button>
         </motion.div>
     );
 
@@ -309,7 +321,7 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
                         exit={{ height: 0 }}
                         style={{ overflow: 'hidden' }}
                     >
-                        <div style={{ padding: '12px', borderTop: '1px solid var(--color-border)', background: 'rgba(0,0,0,0.2)', fontSize: '11px' }}>
+                        <div style={{ padding: '12px', borderTop: '1px solid var(--color-border)', background: 'var(--color-bg-base)', fontSize: '11px' }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
                                 <span style={{ color: 'var(--color-text-muted)', fontSize: '10px', maxWidth: '60%' }}>Click below to visualize compliance status for this specific rule in the viewer.</span>
                                 <button
@@ -410,13 +422,13 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
                     )}
                     <div>
                         <h3 style={{ margin: 0, fontSize: '16px', fontWeight: '600', color: 'var(--color-text-base)' }}>
-                            {selectedSetId ? activeData.title : 'Model Health Overview'}
+                            {selectedSetId ? activeData.data?.name : 'Model Health Overview'}
                         </h3>
                         <div style={{ fontSize: '11px', color: 'var(--color-text-subdued)', display: 'flex', gap: '8px' }}>
                             {selectedSetId ? (
                                 <span>{activeData.data.rules?.length || 0} Rules Checked</span>
                             ) : (
-                                <span>{auditResults.sets.length} Rule Sets | Total Score: {auditResults.score}%</span>
+                                <span>{auditResults.sets.length} Rule Sets | Total Score: {Math.round(auditResults.overallScore || 0)}%</span>
                             )}
                         </div>
                     </div>
@@ -445,10 +457,10 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
 
                     <div style={{ width: '40px', height: '40px' }}>
                         <DonutChart
-                            percent={selectedSetId ? activeData.score : auditResults.score}
+                            percent={selectedSetId ? (activeData.data?.score || 0) : (auditResults.overallScore || 0)}
                             color={
-                                (selectedSetId ? activeData.score : auditResults.score) >= 90 ? '#4ade80' :
-                                    (selectedSetId ? activeData.score : auditResults.score) >= 70 ? '#f59e0b' : '#ef4444'
+                                (selectedSetId ? (activeData.data?.score || 0) : (auditResults.overallScore || 0)) >= 90 ? '#4ade80' :
+                                    (selectedSetId ? (activeData.data?.score || 0) : (auditResults.overallScore || 0)) >= 70 ? '#f59e0b' : '#ef4444'
                             }
                             size={40}
                             strokeWidth={4}
@@ -462,11 +474,11 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
             </div>
 
             {/* Content Area */}
-            <div style={{ flex: 1, overflowY: 'auto', padding: '16px', background: 'rgba(0,0,0,0.05)' }}>
+            <div style={{ flex: 1, overflowY: 'auto', padding: '16px', background: 'var(--color-bg-base)' }}>
                 {selectedSetId ? (
                     // Detail View: rules in set
                     displayMode === 'tile' ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))', gap: '12px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: '16px' }}>
                             {activeData.data.rules.map(rule => (
                                 <RuleTile key={rule.id} result={rule} />
                             ))}
@@ -481,7 +493,7 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
                 ) : (
                     // Overview View: Grid or List of Rule Sets
                     displayMode === 'tile' ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '16px' }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '20px' }}>
                             {auditResults.sets.map(set => (
                                 <SetTile key={set.id} set={set} onClick={() => setSelectedSetId(set.id)} />
                             ))}

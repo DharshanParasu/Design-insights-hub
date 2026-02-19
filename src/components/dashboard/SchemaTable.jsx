@@ -149,12 +149,17 @@ const SchemaTable = ({ schema = {}, onUpdateSchema }) => {
                             <tr key={prop.key} style={{ borderBottom: '1px solid var(--color-border-subtle)', background: 'var(--color-bg-base)' }}>
                                 {/* Include Toggle */}
                                 <td style={{ padding: '8px 12px', textAlign: 'center', width: '40px' }}>
-                                    <input
-                                        type="checkbox"
-                                        checked={prop.include}
-                                        onChange={(e) => handlePropUpdate(prop.key, 'include', e.target.checked)}
-                                        style={{ cursor: 'pointer' }}
-                                    />
+                                    <div className="relative flex items-center justify-center">
+                                        <input
+                                            type="checkbox"
+                                            checked={prop.include}
+                                            onChange={(e) => handlePropUpdate(prop.key, 'include', e.target.checked)}
+                                            className="peer appearance-none w-3.5 h-3.5 border border-[var(--color-border)] rounded bg-[var(--color-bg-base)] checked:bg-[var(--color-primary)] checked:border-[var(--color-primary)] transition-all cursor-pointer shadow-sm"
+                                        />
+                                        <svg className="absolute w-2.5 h-2.5 text-white opacity-0 peer-checked:opacity-100 pointer-events-none transition-opacity" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round">
+                                            <polyline points="20 6 9 17 4 12" />
+                                        </svg>
+                                    </div>
                                 </td>
 
                                 {/* Source Icon */}

@@ -626,9 +626,9 @@ const DashboardView = () => {
                                 position: 'fixed',
                                 bottom: '24px',
                                 right: '24px',
-                                width: '56px',
-                                height: '56px',
-                                borderRadius: '28px',
+                                width: '48px',
+                                height: '48px',
+                                borderRadius: '24px',
                                 background: 'var(--color-primary)',
                                 color: theme === 'light' ? '#fff' : '#000',
                                 border: 'none',
@@ -641,7 +641,7 @@ const DashboardView = () => {
                             }}
                             title="AI Assistant"
                         >
-                            <MessageSquare className="w-6 h-6" />
+                            <MessageSquare className="w-5 h-5" />
                         </motion.button>
                     )}
                 </AnimatePresence>

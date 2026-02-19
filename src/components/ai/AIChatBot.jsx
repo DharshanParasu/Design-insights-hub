@@ -33,7 +33,7 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
     const handleSaveKey = () => {
         aiService.setApiKey(apiKey);
         setShowKeyInput(false);
-        setMessages(prev => [...prev, { role: 'assistant', text: "API Key saved! How can I help you today?" }]);
+        setMessages(prev => [...prev, { role: 'assistant', text: "Settings saved! How can I help you today?" }]);
     };
 
     const handleSendMessage = async (e) => {
@@ -113,17 +113,17 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                 width: isFloating ? '380px' : '100%',
                 display: 'flex',
                 flexDirection: 'column',
-                background: 'rgba(13, 17, 23, 0.95)',
+                background: 'var(--color-bg-elevated)',
                 backdropFilter: 'blur(12px)',
                 borderRadius: '16px',
                 overflow: 'hidden',
-                border: '1px solid rgba(255, 255, 255, 0.1)',
-                boxShadow: isFloating ? '0 20px 50px rgba(0,0,0,0.5)' : 'none',
+                border: '1px solid var(--color-border)',
+                boxShadow: isFloating ? 'var(--shadow-lg)' : 'none',
                 position: isFloating ? 'fixed' : 'relative',
                 right: isFloating ? '24px' : 'auto',
                 bottom: isFloating ? '24px' : 'auto',
                 zIndex: 10000,
-                color: 'white'
+                color: 'var(--color-text-base)'
             }}
         >
             {/* Header / Drag Handle */}
@@ -131,8 +131,8 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                 className="chat-header"
                 style={{
                     padding: '16px',
-                    background: 'rgba(29, 185, 84, 0.15)',
-                    borderBottom: '1px solid rgba(255, 255, 255, 0.1)',
+                    background: 'var(--color-hover)',
+                    borderBottom: '1px solid var(--color-border)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
@@ -141,18 +141,17 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
             >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] flex items-center justify-center">
-                        <MessageSquare className="w-5 h-5 text-black" />
+                        <MessageSquare className="w-5 h-5" color="var(--color-primary-fg)" />
                     </div>
                     <div>
                         <div style={{ fontSize: '14px', fontWeight: '700', letterSpacing: '0.025em' }}>BIM ASSISTANT</div>
-                        <div style={{ fontSize: '10px', color: 'var(--color-primary)', opacity: 0.8 }}>Powered by Gemini 1.5</div>
                     </div>
                 </div>
 
                 <div style={{ display: 'flex', gap: '8px' }}>
                     <button
                         onClick={() => setShowKeyInput(!showKeyInput)}
-                        style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer' }}
+                        style={{ background: 'transparent', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}
                         title="Settings"
                     >
                         <SettingsIcon size={16} />
@@ -161,14 +160,14 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                         <>
                             <button
                                 onClick={onClose}
-                                style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer' }}
+                                style={{ background: 'transparent', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}
                                 title="Minimize to bubble"
                             >
                                 <Minus size={16} />
                             </button>
                             <button
                                 onClick={onClose}
-                                style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.5)', cursor: 'pointer' }}
+                                style={{ background: 'transparent', border: 'none', color: 'var(--color-text-muted)', cursor: 'pointer' }}
                                 title="Close"
                             >
                                 <X size={16} />
@@ -188,7 +187,8 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                     display: 'flex',
                     flexDirection: 'column',
                     gap: '16px',
-                    background: 'rgba(10, 10, 15, 0.4)'
+                    background: 'var(--color-bg-base)',
+                    opacity: 1
                 }}
             >
                 <AnimatePresence>
@@ -198,28 +198,29 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
                             style={{
-                                background: 'rgba(255,255,255,0.05)',
+                                background: 'var(--color-hover)',
                                 padding: '16px',
                                 borderRadius: '12px',
                                 marginBottom: '8px',
-                                border: '1px solid rgba(255,255,255,0.1)'
+                                border: '1px solid var(--color-border)'
                             }}
                         >
-                            <label style={{ fontSize: '10px', fontWeight: '800', color: 'var(--color-text-muted)', display: 'block', marginBottom: '8px', textTransform: 'uppercase' }}>Gemini API Key</label>
+                            <label style={{ fontSize: '10px', fontWeight: '800', color: 'var(--color-text-muted)', display: 'block', marginBottom: '8px', textTransform: 'uppercase' }}>Power Automate Flow URL</label>
                             <div style={{ display: 'flex', gap: '8px' }}>
                                 <input
                                     type="password"
                                     value={apiKey}
                                     onChange={(e) => setApiKey(e.target.value)}
-                                    placeholder="Enter API Key..."
-                                    style={{ flex: 1, padding: '10px', background: 'rgba(0,0,0,0.3)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '8px', color: 'white', fontSize: '12px' }}
+                                    placeholder="Enter Flow URL..."
+                                    style={{ flex: 1, padding: '10px', background: 'var(--color-bg-elevated)', border: '1px solid var(--color-border)', borderRadius: '8px', color: 'var(--color-text-base)', fontSize: '12px' }}
                                 />
                                 <button
                                     onClick={handleSaveKey}
-                                    className="px-4 py-2 bg-[var(--color-primary)] text-black rounded-lg text-xs font-bold hover:bg-opacity-90 transition-all"
+                                    className="px-4 py-2 bg-[var(--color-primary)] rounded-lg text-xs font-bold hover:bg-opacity-90 transition-all"
+                                    style={{ color: 'var(--color-primary-fg)' }}
                                 >SAVE</button>
                             </div>
-                            <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{ fontSize: '10px', color: 'var(--color-primary)', marginTop: '10px', display: 'inline-block', textDecoration: 'none' }}>Get a free key here →</a>
+
                         </motion.div>
                     )}
                 </AnimatePresence>
@@ -233,13 +234,13 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                             alignSelf: msg.role === 'user' ? 'flex-end' : 'flex-start',
                             maxWidth: '85%',
                             padding: '12px 16px',
-                            background: msg.role === 'user' ? 'var(--color-primary)' : 'rgba(255,255,255,0.08)',
+                            background: msg.role === 'user' ? 'var(--color-primary)' : 'var(--color-bg-elevated)',
                             borderRadius: msg.role === 'user' ? '18px 18px 2px 18px' : '18px 18px 18px 2px',
-                            color: msg.role === 'user' ? '#000' : 'white',
+                            color: msg.role === 'user' ? '#000' : 'var(--color-text-base)',
                             fontSize: '13px',
                             lineHeight: '1.5',
-                            boxShadow: '0 4px 15px rgba(0,0,0,0.2)',
-                            border: msg.role === 'assistant' ? '1px solid rgba(255,255,255,0.05)' : 'none'
+                            boxShadow: '0 4px 15px rgba(0,0,0,0.1)',
+                            border: msg.role === 'assistant' ? '1px solid var(--color-border)' : 'none'
                         }}
                     >
                         {msg.text}
@@ -263,10 +264,10 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                 onSubmit={handleSendMessage}
                 style={{
                     padding: '16px',
-                    borderTop: '1px solid rgba(255, 255, 255, 0.1)',
+                    borderTop: '1px solid var(--color-border)',
                     display: 'flex',
                     gap: '10px',
-                    background: 'rgba(13, 17, 23, 0.8)'
+                    background: 'var(--color-bg-elevated)'
                 }}
             >
                 <input
@@ -276,11 +277,11 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                     placeholder="Ask BIM assistant..."
                     style={{
                         flex: 1,
-                        background: 'rgba(255,255,255,0.05)',
-                        border: '1px solid rgba(255,255,255,0.1)',
+                        background: 'var(--color-hover)',
+                        border: '1px solid var(--color-border)',
                         borderRadius: '24px',
                         padding: '10px 18px',
-                        color: 'white',
+                        color: 'var(--color-text-base)',
                         fontSize: '13px',
                         outline: 'none'
                     }}
@@ -296,14 +297,14 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                         borderRadius: '50%',
                         background: 'var(--color-primary)',
                         border: 'none',
-                        color: '#000',
+                        color: 'var(--color-primary-fg)',
                         cursor: 'pointer',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center'
                     }}
                 >
-                    <Send size={18} />
+                    <Send size={18} color="var(--color-primary-fg)" />
                 </motion.button>
             </form>
         </motion.div>

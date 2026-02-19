@@ -21,7 +21,13 @@ class AIService {
      * @param {Array} propertyNames List of available properties in the model for context
      */
     async queryModel(prompt, propertyNames) {
-        if (!this.apiKey) throw new Error('Gemini API Key is missing. Please provide it in the settings.');
+        if (!this.apiKey) throw new Error('Power Automate Flow URL is missing. Please provide it in the settings.');
+
+        const isUrl = this.apiKey.startsWith('http');
+
+        if (isUrl) {
+            return this.queryPowerAutomate(prompt, propertyNames);
+        }
 
         const systemPrompt = `
 You are a BIM Specialist AI assistant for a Design Insights Hub.
@@ -78,7 +84,34 @@ If you can't satisfy the request with the available properties, return an empty 
 
             return JSON.parse(textResponse);
         } catch (error) {
-            console.error('[AIService] Query failed:', error);
+            console.error('[AIService] AI query failed:', error);
+            throw error;
+        }
+    }
+
+    /**
+     * Routes query to a Power Automate Flow
+     */
+    async queryPowerAutomate(prompt, propertyNames) {
+        try {
+            const response = await fetch(this.apiKey, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    userQuery: prompt,
+                    propertyNames: propertyNames
+                })
+            });
+
+            if (!response.ok) {
+                const errorData = await response.json().catch(() => ({}));
+                throw new Error(errorData.error?.message || `Power Automate error (${response.status})`);
+            }
+
+            const data = await response.json();
+            return data;
+        } catch (error) {
+            console.error('[AIService] Power Automate query failed:', error);
             throw error;
         }
     }
