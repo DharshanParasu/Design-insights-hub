@@ -49,7 +49,7 @@ const Sidebar = ({ user, isCollapsed, toggleCollapse, onConfigure }) => {
             <div className={`flex items-center h-[60px] ${isCollapsed ? 'justify-center' : 'justify-between py-4'}`}>
                 {!isCollapsed && (
                     <div className="overflow-hidden whitespace-nowrap">
-                        <h1 className="text-xl font-black text-[var(--color-text-base)] m-0 tracking-tight">Analytical <span className="text-lime-400">Hub</span></h1>
+                        <h1 className="text-xl font-black text-[var(--color-text-base)] m-0 tracking-tight">Design Insights <span className="text-lime-400">Hub</span></h1>
                         <p className="text-[10px] text-[var(--color-text-muted)] uppercase tracking-widest m-0">Platform</p>
                     </div>
                 )}

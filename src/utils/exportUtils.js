@@ -26,7 +26,7 @@ export const exportUtils = {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${safeDashboard.name} - Analytical Hub Export</title>
+    <title>${safeDashboard.name} - Design Insights Hub Export</title>
     <!-- Dependencies -->
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
@@ -110,7 +110,7 @@ export const exportUtils = {
                     React.createElement('div', { className: 'bg-slate-900 p-8 rounded-2xl border border-slate-800 max-w-md w-full shadow-2xl' },
                         React.createElement('div', { className: 'text-blue-500 text-4xl mb-4' }, '📊'),
                         React.createElement('h1', { className: 'text-2xl font-bold mb-2' }, dashboardData.name),
-                        React.createElement('p', { className: 'text-slate-400 mb-8 text-sm leading-relaxed' }, 'This dashboard is a live Analytical Hub export. An APS Access Token is required to view the 3D BIM model and analytical insights.'),
+                        React.createElement('p', { className: 'text-slate-400 mb-8 text-sm leading-relaxed' }, 'This dashboard is a live Design Insights Hub export. An APS Access Token is required to view the 3D BIM model and analytical insights.'),
                         React.createElement('input', {
                             type: 'password',
                             placeholder: 'APS Access Token...',
@@ -122,7 +122,7 @@ export const exportUtils = {
                             className: 'w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-lg transition active:scale-95',
                             onClick: () => setIsAuth(true)
                         }, 'Unlock Dashboard'),
-                        React.createElement('p', { className: 'text-[10px] text-slate-600 mt-6 text-center uppercase tracking-widest' }, 'Analytical Hub • Advanced BIM Analytics')
+                        React.createElement('p', { className: 'text-[10px] text-slate-600 mt-6 text-center uppercase tracking-widest' }, 'Design Insights Hub • Advanced BIM Analytics')
                     )
                 );
             }

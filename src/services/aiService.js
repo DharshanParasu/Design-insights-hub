@@ -24,7 +24,7 @@ class AIService {
         if (!this.apiKey) throw new Error('Gemini API Key is missing. Please provide it in the settings.');
 
         const systemPrompt = `
-You are a BIM Specialist AI assistant for an Analytical Hub.
+You are a BIM Specialist AI assistant for a Design Insights Hub.
 Your task is to translate natural language queries into filter conditions for a 3D model.
 
 Available BIM Properties in this model:

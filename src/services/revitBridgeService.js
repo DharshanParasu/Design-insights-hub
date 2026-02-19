@@ -1,5 +1,5 @@
 /**
- * RevitBridgeService — WebSocket bridge between ACC Analytical Hub and Revit
+ * RevitBridgeService — WebSocket bridge between Design Insights Hub and Revit
  * 
  * Connects to the Revit Plugin's local WebSocket server (ws://localhost:9001)
  * or a cloud relay for online access. Provides methods to sync element

@@ -1,6 +1,6 @@
-# Analytical Hub 📊🏗️
+# Design Insights Hub 📊🏗️
 
-**Analytical Hub** is a powerful, web-based BIM analytics application designed to bridge the gap between 3D Building Information Models (BIM) and actionable data insights. Built on **Autodesk Platform Services (APS)**, it allows users to create custom, interactive dashboards that synchronize 3D navigation with real-time data visualization.
+**Design Insights Hub** is a powerful, web-based BIM analytics application designed to bridge the gap between 3D Building Information Models (BIM) and actionable data insights. Built on **Autodesk Platform Services (APS)**, it allows users to create custom, interactive dashboards that synchronize 3D navigation with real-time data visualization.
 
 ![Dashboard Preview](https://img.shields.io/badge/AEC-Analytics-blue?style=for-the-badge)
 ![React](https://img.shields.io/badge/React-19-blue?style=for-the-badge&logo=react)
@@ -98,4 +98,4 @@ analytical-hub/
 This project is for demonstration and internal analytical use. Ensure compliance with Autodesk Platform Services terms of use.
 
 ---
-*Created with ❤️ by the Analytical Hub Team*
+*Created with ❤️ by the Design Insights Hub Team*
