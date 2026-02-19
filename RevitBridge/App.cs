@@ -26,7 +26,7 @@ namespace RevitBridge
         {
             try
             {
-                Logger.Log("=== ACC Analytical Hub - Revit Bridge Starting ===");
+                Logger.Log("=== Design Insights Hub - Revit Bridge Starting ===");
 
                 // Create Ribbon UI for visibility
                 CreateRibbonUI(application);
@@ -75,7 +75,7 @@ namespace RevitBridge
             );
             
             PushButton btn = panel.AddItem(btnData) as PushButton;
-            btn.ToolTip = "WebSocket Bridge to ACC Analytical Hub is running on port 9001.";
+            btn.ToolTip = "WebSocket Bridge to Design Insights Hub is running on port 9001.";
             btn.Enabled = true;
         }
 
@@ -243,7 +243,7 @@ namespace RevitBridge
     {
         public Result Execute(ExternalCommandData commandData, ref string message, ElementSet elements)
         {
-            TaskDialog.Show("Revit Bridge", "ACC Analytical Hub Bridge is running.\n\nWebSocket Server: ws://localhost:9001\nLogs: %APPDATA%\\RevitBridge\\bridge.log");
+            TaskDialog.Show("Revit Bridge", "Design Insights Hub Bridge is running.\n\nWebSocket Server: ws://localhost:9001\nLogs: %APPDATA%\\RevitBridge\\bridge.log");
             return Result.Succeeded;
         }
     }

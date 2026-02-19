@@ -1,13 +1,13 @@
-# RevitBridge — ACC Analytical Hub ↔ Revit Plugin
+# RevitBridge — Design Insights Hub ↔ Revit Plugin
 
-A Revit add-in that creates a WebSocket bridge between the ACC Analytical Hub web app and Autodesk Revit. Select elements in the web viewer, sync to Revit — elements get highlighted or isolated instantly.
+A Revit add-in that creates a WebSocket bridge between the Design Insights Hub web app and Autodesk Revit. Select elements in the web viewer, sync to Revit — elements get highlighted or isolated instantly.
 
 **Compatible with Revit 2023, 2024, and 2025+** (all use .NET Framework 4.8).
 
 ## Architecture
 
 ```
-[ACC Analytical Hub]  ──WebSocket──►  [Revit Plugin WS Server :9001]  ──ExternalEvent──►  [Revit API]
+[Design Insights Hub]  ──WebSocket──►  [Revit Plugin WS Server :9001]  ──ExternalEvent──►  [Revit API]
 ```
 
 ## Prerequisites
