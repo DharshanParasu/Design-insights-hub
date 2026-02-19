@@ -294,7 +294,6 @@ const OverviewPage = () => {
                                 : 'Get started with analytics and 3D model insights'
                             }
                         </p>
-                        )}
                         {!searchQuery && (
                             <motion.button
                                 whileHover={{ scale: 1.04 }}
