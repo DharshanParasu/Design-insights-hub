@@ -141,7 +141,7 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
             >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <div className="w-8 h-8 rounded-full bg-[var(--color-primary)] flex items-center justify-center">
-                        <MessageSquare className="w-5 h-5" color="var(--color-primary-fg)" />
+                        <MessageSquare className="w-5 h-5" style={{ color: 'var(--color-primary-fg)' }} />
                     </div>
                     <div>
                         <div style={{ fontSize: '14px', fontWeight: '700', letterSpacing: '0.025em' }}>BIM ASSISTANT</div>
@@ -304,7 +304,7 @@ const AIChatBot = ({ viewer, onDataClick, isOpen, onClose, isFloating = true }) 
                         justifyContent: 'center'
                     }}
                 >
-                    <Send size={18} color="var(--color-primary-fg)" />
+                    <Send size={18} style={{ color: 'var(--color-primary-fg)' }} />
                 </motion.button>
             </form>
         </motion.div>

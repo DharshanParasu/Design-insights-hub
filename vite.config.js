@@ -10,5 +10,10 @@ export default defineConfig({
     port: 3000,
     https: false,
     strictPort: true
+  },
+  build: {
+    sourcemap: false,
+    chunkSizeWarningLimit: 1600,
+    outDir: 'dist'
   }
 })
