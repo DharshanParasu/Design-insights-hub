@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import analyticsService from '../../services/analyticsService';
+import { useTheme } from '../../context/ThemeContext';
+import { Maximize2, Info } from 'lucide-react';
 
 const KPICard = ({ config = {}, masterData, timelineDate, globalSync, scopedDbIds }) => {
     const {
@@ -93,86 +95,66 @@ const KPICard = ({ config = {}, masterData, timelineDate, globalSync, scopedDbId
         '6xl': '60px'
     };
 
+    const { theme } = useTheme();
+
     return (
         <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
-            whileHover={{ scale: 1.02 }}
-            transition={{ duration: 0.2 }}
             style={{
                 height: '100%',
                 display: 'flex',
                 flexDirection: 'column',
-                justifyContent: 'space-between',
                 background: 'var(--color-bg-elevated)',
                 borderRadius: 'var(--radius-md)',
-                padding: 'var(--spacing-lg)',
-                position: 'relative',
-                overflow: 'hidden',
-                border: loading ? '1px solid var(--color-primary)' : '1px solid transparent'
+                border: '1px solid var(--color-border)',
+                overflow: 'hidden'
             }}
         >
-
-            <div style={{ position: 'relative', zIndex: 1, height: '100%', display: 'flex', flexDirection: 'column' }}>
-                <div style={{
-                    fontSize: 'var(--font-size-xs)',
-                    color: 'var(--color-text-subdued)',
-                    marginBottom: 'var(--spacing-sm)',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.1em',
-                    fontWeight: 'var(--font-weight-semibold)'
-                }}>
+            <div style={{
+                padding: '12px 16px',
+                borderBottom: '1px solid var(--color-border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                background: theme === 'light' ? '#fff' : 'rgba(255,255,255,0.02)'
+            }}>
+                <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-text-base)', margin: 0 }}>
                     {title}
+                </h3>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                    <Info className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                    <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
                 </div>
+            </div>
 
+            <div style={{
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: '24px',
+                textAlign: 'center'
+            }}>
+                <div
+                    style={{
+                        fontSize: fontSizeMap[fontSize] || fontSizeMap['5xl'],
+                        fontWeight: '800',
+                        color: 'var(--color-text-base)',
+                        lineHeight: 1,
+                        marginBottom: '8px'
+                    }}
+                >
+                    {loading ? '...' : displayValue}
+                </div>
                 <div style={{
-                    display: 'flex',
-                    alignItems: 'baseline',
-                    gap: 'var(--spacing-xs)',
-                    flex: 1,
-                    justifyContent: 'center',
-                    flexDirection: 'column'
+                    fontSize: '13px',
+                    color: 'var(--color-text-subdued)',
+                    fontWeight: '500'
                 }}>
-                    <div
-                        style={{
-                            fontSize: fontSizeMap[fontSize] || fontSizeMap['4xl'],
-                            fontWeight: 'var(--font-weight-black)',
-                            color: color,
-                            lineHeight: 1,
-                            transition: 'font-size 0.3s ease'
-                        }}
-                    >
-                        {loading ? '...' : displayValue}
-                    </div>
-                    {displayUnit && !loading && (
-                        <div style={{
-                            fontSize: 'var(--font-size-lg)',
-                            color: 'var(--color-text-subdued)',
-                            fontWeight: 'var(--font-weight-medium)',
-                            marginTop: '4px'
-                        }}>
-                            {displayUnit}
-                        </div>
-                    )}
+                    {title} {displayUnit && `(${displayUnit})`}
                 </div>
-
-                {trend !== 0 && (
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 'var(--spacing-xs)',
-                            fontSize: 'var(--font-size-sm)',
-                            color: trendColor,
-                            fontWeight: 'var(--font-weight-semibold)',
-                            marginTop: 'auto',
-                            paddingTop: '8px'
-                        }}
-                    >
-                        <span>{trendIcon}</span>
-                        <span>{Math.abs(trend)}% vs last period</span>
-                    </div>
-                )}
             </div>
         </motion.div>
     );

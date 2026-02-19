@@ -468,6 +468,9 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
         setPendingSourceData(null);
     };
 
+    // Listen for model load completion to clear the "Waiting for Model" state
+    // REMOVED: Conflicted with auto-scan logic. Relying on existing effect at line 500 instead.
+
     // Auto-populate on tab switch if empty and data exists
     useEffect(() => {
         if (activeTab === 'schema') {
@@ -538,9 +541,13 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                     projectName: selection.project.name
                 }
             });
-            // Set pending scan flag to true - waiting for model to load
-            setPendingModelScan(true);
-            setIsLoading(true); // Show loading state while waiting
+            // Only show loading state if we have a viewer to load it into
+            if (hasViewerComponent) {
+                setPendingModelScan(true);
+                setIsLoading(true); // Show loading state while waiting
+            } else {
+                alert("Model Linked!\n\nPlease add a '3D Viewer' component to the dashboard to view and scan this model.");
+            }
         } else {
             // Handle External Data Sources (Excel)
             if (!selection.model.name.endsWith('.xlsx')) {
@@ -706,7 +713,7 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
                 </div>
                 <div style={{ display: 'flex', gap: '8px' }}>
                     <button
-                        onClick={() => onRefreshAll()} // This will now serve as "Save & Merge" passed from parent
+                        onClick={() => onRefreshAll(true)} // Force refresh on user click
                         disabled={isRefreshing}
                         className="btn btn-primary"
                         style={{ fontSize: '12px', padding: '4px 12px', display: 'flex', alignItems: 'center', gap: '6px' }}

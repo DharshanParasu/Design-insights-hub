@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import analyticsService from '../../services/analyticsService';
+import { useTheme } from '../../context/ThemeContext';
+import { Maximize2, Info, Eye, Download } from 'lucide-react';
 
 const DataTable = ({ config = {}, viewer, onDataClick, masterData, joinedData, timelineDate, globalSync, scopedDbIds }) => {
     const { title = 'Data Table', data: customData, attribute, attributes = [], filters, logicalOperator } = config;
@@ -98,34 +100,50 @@ const DataTable = ({ config = {}, viewer, onDataClick, masterData, joinedData, t
         }
     };
 
+    const { theme } = useTheme();
+
     return (
         <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
             style={{
                 height: '100%',
                 display: 'flex',
                 flexDirection: 'column',
                 background: 'var(--color-bg-elevated)',
                 borderRadius: 'var(--radius-md)',
-                padding: 'var(--spacing-md)',
-                border: loading ? '1px solid var(--color-primary)' : '1px solid var(--color-border)'
+                border: '1px solid var(--color-border)',
+                overflow: 'hidden'
             }}
         >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--spacing-md)' }}>
-                <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 'var(--font-weight-semibold)', color: 'var(--color-text-base)' }}>
+            <div style={{
+                padding: '12px 16px',
+                borderBottom: '1px solid var(--color-border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                background: theme === 'light' ? '#fff' : 'rgba(255,255,255,0.02)'
+            }}>
+                <h3 style={{ fontSize: '13px', fontWeight: '600', color: 'var(--color-text-base)', margin: 0 }}>
                     {title} {attribute && `(${attribute})`}
                 </h3>
-                {loading && <div className="spinner-sm"></div>}
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    {loading && <div className="spinner-xs"></div>}
+                    <Download className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                    <Eye className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                    <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                </div>
             </div>
 
-            <div style={{ flex: 1, overflow: 'auto', borderRadius: 'var(--radius-sm)', border: '1px solid var(--color-border)' }}>
+            <div style={{ flex: 1, overflow: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
-                        <tr style={{ background: 'var(--color-bg-elevated)', borderBottom: '1px solid var(--color-border)', position: 'sticky', top: 0, zIndex: 1 }}>
+                        <tr style={{ background: 'var(--color-bg-base)', borderBottom: '1px solid var(--color-border)', position: 'sticky', top: 0, zIndex: 1 }}>
                             {data.headers.map((header, index) => (
-                                <th key={index} style={{ padding: '12px', textAlign: 'left', fontSize: '0.75rem', fontWeight: '800', color: 'var(--color-text-subdued)', textTransform: 'uppercase', letterSpacing: '0.1em' }}>
-                                    {header}
+                                <th key={index} style={{ padding: '10px 16px', textAlign: 'left', fontSize: '11px', fontWeight: '700', color: 'var(--color-text-subdued)', textTransform: 'none' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                        {header}
+                                    </div>
                                 </th>
                             ))}
                         </tr>
@@ -136,17 +154,15 @@ const DataTable = ({ config = {}, viewer, onDataClick, masterData, joinedData, t
                                 key={rowIndex}
                                 onClick={() => handleRowClick(row[row.length - 1])}
                                 style={{
-                                    borderBottom: '1px solid var(--color-border)',
+                                    borderBottom: '1px solid var(--color-border-subtle)',
                                     cursor: onDataClick ? 'pointer' : 'default',
                                     transition: 'background 0.2s'
                                 }}
-                                onMouseEnter={(e) => e.currentTarget.style.background = 'rgba(255,255,255,0.05)'}
+                                onMouseEnter={(e) => e.currentTarget.style.background = 'var(--color-hover)'}
                                 onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
                             >
                                 {row.slice(0, data.headers.length).map((cell, cellIndex) => {
-                                    // Auto-format numeric cells except 'Count'
                                     let content = cell;
-
                                     if (cell instanceof Date) {
                                         content = cell.toLocaleDateString();
                                     } else {
@@ -160,7 +176,7 @@ const DataTable = ({ config = {}, viewer, onDataClick, masterData, joinedData, t
                                     }
 
                                     return (
-                                        <td key={cellIndex} style={{ padding: '12px', fontSize: '0.85rem', color: cellIndex === 0 ? 'var(--color-text-base)' : 'var(--color-text-subdued)' }}>
+                                        <td key={cellIndex} style={{ padding: '8px 16px', fontSize: '12px', color: cellIndex === 0 ? 'var(--color-text-base)' : 'var(--color-text-subdued)', whiteSpace: 'nowrap', maxWidth: '200px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                             {content}
                                         </td>
                                     );

@@ -1,48 +1,30 @@
 import { motion } from 'framer-motion';
 import { useLocation } from 'react-router-dom';
-import { Search, Settings, LogOut } from 'lucide-react';
+import { Settings, LogOut } from 'lucide-react';
 import ThemeToggle from './ThemeToggle';
+import { useTheme } from '../../context/ThemeContext';
 
 const Header = ({ user, isAuthenticated, onLogin, onLogout, onConfigure }) => {
     const location = useLocation();
-
-    const getPageTitle = () => {
-        if (location.pathname === '/overview') return 'Home';
-        if (location.pathname.includes('/dashboard/new')) return 'Create Dashboard';
-        if (location.pathname.includes('/dashboard/edit')) return 'Edit Dashboard';
-        if (location.pathname.includes('/dashboard/view')) return 'Dashboard';
-        return 'Analytics Hub';
-    };
+    const { theme } = useTheme();
+    const accentColor = theme === 'light' ? '#3F32F1' : '#a3e635';
 
     return (
-        <header className="h-16 bg-[var(--color-bg-base)]/80 backdrop-blur-md px-8 flex items-center justify-between sticky top-0 z-[1020] border-b border-[var(--color-border)] transition-colors duration-200">
-            <div>
-                <h2 className="text-2xl font-black text-[var(--color-text-base)] m-0 tracking-tight">
-                    {getPageTitle()}
-                </h2>
-            </div>
-
-            <div className="flex items-center gap-4">
-                <button
-                    onClick={onConfigure}
-                    className="p-2 rounded-full hover:bg-[var(--color-hover)] text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] transition-colors"
-                    title="Settings"
-                >
-                    <Settings className="w-5 h-5" />
-                </button>
-                <ThemeToggle />
-
-                {/* Search Bar */}
-                <div className="relative w-[360px] group">
-                    <input
-                        type="text"
-                        placeholder="Search dashboards..."
-                        className="w-full pl-10 pr-4 py-2 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-full text-[var(--color-text-base)] placeholder-[var(--color-text-muted)] focus:outline-none focus:bg-[var(--color-bg-surface)] focus:border-[var(--color-border-hover)] transition-all"
-                    />
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center">
-                        <Search className="w-5 h-5 text-[var(--color-text-muted)] group-focus-within:text-[var(--color-text-base)] transition-colors" />
-                    </div>
-                </div>
+        <header className="h-16 bg-[var(--color-bg-base)] px-8 flex items-center justify-between sticky top-0 z-[1020] border-b border-[var(--color-border)] transition-colors duration-200">
+            <div className="flex items-center gap-4 ml-auto">
+                {/* Only show these controls when authenticated */}
+                {user && (
+                    <>
+                        <button
+                            onClick={onConfigure}
+                            className="p-2 rounded-full hover:bg-[var(--color-hover)] text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] transition-colors"
+                            title="Settings"
+                        >
+                            <Settings className="w-5 h-5" />
+                        </button>
+                        <ThemeToggle />
+                    </>
+                )}
 
                 {/* User Identity / Login */}
                 {user ? (
@@ -54,27 +36,23 @@ const Header = ({ user, isAuthenticated, onLogin, onLogout, onConfigure }) => {
                         <motion.div
                             whileHover={{ scale: 1.05 }}
                             whileTap={{ scale: 0.95 }}
-                            className="w-9 h-9 rounded-full bg-lime-400 flex items-center justify-center overflow-hidden cursor-pointer border-2 border-[var(--color-border)] shadow-lg"
+                            className="w-9 h-9 rounded-full flex items-center justify-center overflow-hidden cursor-pointer border-2 border-[var(--color-border)] shadow-lg"
+                            style={{ background: accentColor }}
                         >
                             {user.profileImages?.sizeX40 ? (
                                 <img src={user.profileImages.sizeX40} alt="profile" className="w-full h-full object-cover" />
                             ) : (
-                                <span className="text-black font-bold">{user.userName?.charAt(0)}</span>
+                                <span className="font-bold" style={{ color: theme === 'light' ? '#ffffff' : '#000000' }}>{user.userName?.charAt(0)}</span>
                             )}
                         </motion.div>
                     </div>
                 ) : isAuthenticated ? (
                     <div className="flex items-center gap-2 pl-4 border-l border-[var(--color-border)]">
-                        <div className="w-3 h-3 rounded-full border-2 border-lime-400 border-t-transparent animate-spin"></div>
+                        <div className="w-3 h-3 rounded-full border-2 border-t-transparent animate-spin" style={{ borderColor: accentColor, borderTopColor: 'transparent' }}></div>
                         <span className="text-xs text-[var(--color-text-muted)] animate-pulse">Loading Profile...</span>
                     </div>
                 ) : (
-                    <button
-                        onClick={onLogin}
-                        className="btn btn-primary text-sm py-1.5 px-4 rounded-full"
-                    >
-                        Login
-                    </button>
+                    <ThemeToggle />
                 )}
 
                 {/* Logout Button - Only show when user is authenticated */}

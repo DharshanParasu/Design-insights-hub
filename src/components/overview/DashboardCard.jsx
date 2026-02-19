@@ -1,9 +1,11 @@
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { storageService } from '../../services/storageService';
-import { PlayCircle, Edit2, Trash2 } from 'lucide-react';
+import { LayoutGrid, Edit2, Trash2 } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 
 const DashboardCard = ({ dashboard, onDelete, basePath = '/dashboard' }) => {
+    const { accent } = useTheme();
     const navigate = useNavigate();
 
     const formatDate = (dateString) => {
@@ -29,182 +31,59 @@ const DashboardCard = ({ dashboard, onDelete, basePath = '/dashboard' }) => {
 
     return (
         <motion.div
-            whileHover={{ scale: 1.02 }}
+            whileHover={{ y: -4 }}
             whileTap={{ scale: 0.98 }}
             onClick={() => navigate(`${basePath}/view/${dashboard.id}`)}
-            style={{
-                background: 'var(--color-bg-elevated)',
-                borderRadius: 'var(--radius-md)',
-                padding: 'var(--spacing-md)',
-                cursor: 'pointer',
-                position: 'relative',
-                overflow: 'hidden',
-                transition: 'all var(--transition-base)',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 'var(--spacing-md)',
-                border: '1px solid var(--color-border)'
-            }}
-            onMouseEnter={(e) => {
-                e.currentTarget.style.borderColor = 'var(--color-primary)';
-                e.currentTarget.style.transform = 'translateY(-2px)';
-                e.currentTarget.style.boxShadow = 'var(--shadow-lg)';
-            }}
-            onMouseLeave={(e) => {
-                e.currentTarget.style.borderColor = 'var(--color-border)';
-                e.currentTarget.style.transform = 'translateY(0)';
-                e.currentTarget.style.boxShadow = 'none';
-            }}
+            className="group relative bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-xl overflow-hidden cursor-pointer transition-all duration-300 shadow-lg"
         >
-            {/* Thumbnail */}
-            <div style={{
-                width: '100%',
-                aspectRatio: '16 / 9',
-                background: 'var(--color-bg-base)',
-                borderRadius: 'var(--radius-sm)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                fontSize: '48px',
-                position: 'relative',
-                overflow: 'hidden',
-                border: '1px solid var(--color-border)'
-            }}>
-                {dashboard.thumbnail}
+            {/* Thumbnail / Header Area */}
+            <div className="h-28 bg-[var(--color-bg-highlight)] flex items-center justify-center relative overflow-hidden border-b border-[var(--color-border)]">
+                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] opacity-10 group-hover:opacity-20 transition-opacity"></div>
+                <div className="text-3xl group-hover:scale-110 transition-transform duration-500" style={{ color: accent }}>
+                    {dashboard.thumbnail || <LayoutGrid className="w-10 h-10" />}
+                </div>
 
-                {/* Play button overlay on hover */}
-                <motion.div
-                    initial={{ opacity: 0 }}
-                    whileHover={{ opacity: 1 }}
-                    style={{
-                        position: 'absolute',
-                        inset: 0,
-                        background: 'rgba(0, 0, 0, 0.4)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}
-                >
-                    <div style={{
-                        width: '48px',
-                        height: '48px',
-                        borderRadius: '50%',
-                        background: 'var(--color-primary)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '24px',
-                        color: '#fff',
-                        boxShadow: 'var(--shadow-lg)'
-                    }}>
-                        <span>
-                            <PlayCircle className="w-8 h-8" />
-                        </span>
-                    </div>
-                </motion.div>
-            </div>
-
-            {/* Content */}
-            <div style={{ flex: 1 }}>
-                <h3 style={{
-                    fontSize: 'var(--font-size-lg)',
-                    fontWeight: 'var(--font-weight-bold)',
-                    marginBottom: '4px',
-                    color: 'var(--color-text-base)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap'
-                }}>
-                    {dashboard.name}
-                </h3>
-
-                <p style={{
-                    fontSize: 'var(--font-size-sm)',
-                    color: 'var(--color-text-muted)',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    marginBottom: 'var(--spacing-sm)'
-                }}>
-                    {dashboard.description || 'No description'}
-                </p>
-
-                <div style={{
-                    fontSize: 'var(--font-size-xs)',
-                    color: 'var(--color-text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 'var(--spacing-sm)'
-                }}>
-                    <span>{dashboard.components?.length || 0} components</span>
-                    <span>•</span>
-                    <span>{formatDate(dashboard.updatedAt)}</span>
+                {/* Edit/Delete Overlay */}
+                <div className="absolute top-4 right-4 z-10 flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button
+                        onClick={(e) => {
+                            e.stopPropagation();
+                            navigate(`${basePath}/edit/${dashboard.id}`);
+                        }}
+                        className="p-2 rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] transition-colors"
+                        title="Edit Dashboard"
+                    >
+                        <Edit2 className="w-4 h-4" />
+                    </button>
+                    <button
+                        onClick={handleDelete}
+                        className="p-2 rounded-lg bg-[#ef444420] text-red-400 hover:bg-[#ef4444] hover:text-white transition-colors border border-red-500/20"
+                        title="Delete Dashboard"
+                    >
+                        <Trash2 className="w-4 h-4" />
+                    </button>
                 </div>
             </div>
 
-            {/* Action Buttons */}
-            <motion.div
-                initial={{ opacity: 0 }}
-                whileHover={{ opacity: 1 }}
-                style={{
-                    position: 'absolute',
-                    top: 'var(--spacing-sm)',
-                    right: 'var(--spacing-sm)',
-                    display: 'flex',
-                    gap: 'var(--spacing-xs)'
-                }}
-            >
-                <motion.button
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={(e) => {
-                        e.stopPropagation();
-                        navigate(`${basePath}/edit/${dashboard.id}`);
-                    }}
-                    style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        border: 'none',
-                        background: 'rgba(0, 0, 0, 0.7)',
-                        color: 'white',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '14px'
-                    }}
-                    title="Edit"
-                >
-                    <span>
-                        <Edit2 className="w-4 h-4" />
-                    </span>
-                </motion.button>
+            {/* Content Area */}
+            <div className="p-4">
+                <h3 className="text-lg font-bold text-[var(--color-text-base)] mb-1 truncate group-hover:text-[var(--color-text-base)]">
+                    {dashboard.name}
+                </h3>
+                <p className="text-xs text-[var(--color-text-muted)] line-clamp-2 mb-3 h-8 overflow-hidden">
+                    {dashboard.description || 'No description provided for this dashboard insights.'}
+                </p>
 
-                <motion.button
-                    whileHover={{ scale: 1.1 }}
-                    whileTap={{ scale: 0.9 }}
-                    onClick={handleDelete}
-                    style={{
-                        width: '32px',
-                        height: '32px',
-                        borderRadius: '50%',
-                        border: 'none',
-                        background: 'rgba(0, 0, 0, 0.7)',
-                        color: 'white',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontSize: '14px'
-                    }}
-                    title="Delete"
-                >
-                    <span>
-                        <Trash2 className="w-4 h-4" />
+                <div className="flex items-center justify-between pt-3 border-t border-[var(--color-border)]">
+                    <div className="flex items-center gap-2 text-[10px] text-[var(--color-text-muted)] font-mono uppercase tracking-widest">
+                        <span className="w-1.5 h-1.5 rounded-full" style={{ background: accent }}></span>
+                        {dashboard.components?.length || 0} Widgets
+                    </div>
+                    <span className="text-[10px] text-[var(--color-text-muted)] font-medium">
+                        {formatDate(dashboard.updatedAt)}
                     </span>
-                </motion.button>
-            </motion.div>
+                </div>
+            </div>
         </motion.div>
     );
 };

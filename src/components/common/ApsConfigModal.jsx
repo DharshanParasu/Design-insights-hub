@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Save, AlertTriangle, Key, Copy, Check } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 import apsService from '../../services/apsService';
 
 const ApsConfigModal = ({ isOpen, onClose }) => {
@@ -8,6 +9,8 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
     const [clientSecret, setClientSecret] = useState('');
     const [callbackUrl, setCallbackUrl] = useState('');
     const [copied, setCopied] = useState(false);
+    const { theme } = useTheme();
+    const accentRgba = theme === 'light' ? 'rgba(63,50,241,0.3)' : 'rgba(204, 246, 85, 0.3)';
 
     useEffect(() => {
         if (isOpen) {
@@ -63,7 +66,7 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
     return (
         <AnimatePresence>
             {isOpen && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-[#030508] bg-opacity-95">
                     <motion.div
                         initial={{ opacity: 0, scale: 0.95 }}
                         animate={{ opacity: 1, scale: 1 }}
@@ -73,7 +76,7 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
                         {/* Header */}
                         <div className="flex items-center justify-between p-6 border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)]">
                             <h2 className="text-xl font-bold flex items-center gap-2">
-                                <Key className="w-5 h-5 text-lime-400" />
+                                <Key className="w-5 h-5" style={{ color: 'var(--color-primary)' }} />
                                 APS Configuration
                             </h2>
                             <button onClick={onClose} className="p-1 hover:bg-[var(--color-hover)] rounded-full transition-colors">
@@ -85,7 +88,7 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
                         <div className="p-6 space-y-6">
 
                             {/* Warning */}
-                            <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-xl flex gap-3 text-yellow-200/90 text-sm leading-relaxed">
+                            <div className="p-4 bg-[#422006] border border-[#78350f] rounded-xl flex gap-3 text-amber-100 text-sm leading-relaxed">
                                 <AlertTriangle className="w-5 h-5 flex-shrink-0 text-yellow-400" />
                                 <div>
                                     <strong>Security Notice:</strong> Credentials are stored in your browser's LocalStorage. This is safe for local/personal use, but do not use this on a public shared computer.
@@ -103,7 +106,7 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
                                         value={clientId}
                                         onChange={(e) => setClientId(e.target.value)}
                                         placeholder="Paste your Client ID"
-                                        className="w-full bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-[var(--color-text-base)] focus:border-lime-400 focus:outline-none transition-colors font-mono text-sm"
+                                        className="w-full bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-[var(--color-text-base)] focus:border-indigo-500 focus:outline-none transition-colors font-mono text-sm"
                                     />
                                 </div>
                                 <div>
@@ -115,7 +118,7 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
                                         value={clientSecret}
                                         onChange={(e) => setClientSecret(e.target.value)}
                                         placeholder="Paste your Client Secret"
-                                        className="w-full bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-[var(--color-text-base)] focus:border-lime-400 focus:outline-none transition-colors font-mono text-sm"
+                                        className="w-full bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-[var(--color-text-base)] focus:border-indigo-500 focus:outline-none transition-colors font-mono text-sm"
                                     />
                                 </div>
                             </div>
@@ -130,7 +133,7 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
                                         type="text"
                                         value={callbackUrl}
                                         onChange={(e) => setCallbackUrl(e.target.value)}
-                                        className="flex-1 bg-[var(--color-bg-base)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs font-mono text-[var(--color-text-base)] focus:border-lime-400 focus:outline-none"
+                                        className="flex-1 bg-[var(--color-bg-base)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-xs font-mono text-[var(--color-text-base)] focus:border-indigo-500 focus:outline-none"
                                     />
                                     <button
                                         onClick={handleCopy}
@@ -149,20 +152,25 @@ const ApsConfigModal = ({ isOpen, onClose }) => {
 
                         {/* Footer */}
                         <div className="p-6 pt-0 flex justify-end gap-3">
-                            <button
+                            <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
                                 onClick={onClose}
-                                className="px-5 py-2.5 rounded-xl border border-[var(--color-border)] text-[var(--color-text-base)] hover:bg-[var(--color-hover)] transition-colors font-medium text-sm"
+                                className="btn btn-secondary"
                             >
                                 Cancel
-                            </button>
-                            <button
+                            </motion.button>
+                            <motion.button
+                                whileHover={{ scale: 1.05 }}
+                                whileTap={{ scale: 0.95 }}
                                 id="save-btn"
                                 onClick={handleSave}
-                                className="px-5 py-2.5 rounded-xl bg-lime-400 text-black font-bold hover:bg-lime-500 transition-colors shadow-lg shadow-lime-400/20 flex items-center gap-2 text-sm"
+                                className="btn btn-primary"
+                                style={{ boxShadow: `0 0 25px ${accentRgba}` }}
                             >
-                                <Save className="w-4 h-4" />
+                                <Save className="w-5 h-5" />
                                 Save & Reload
-                            </button>
+                            </motion.button>
                         </div>
                     </motion.div>
                 </div>

@@ -4,13 +4,15 @@ import FileExplorer from './FileExplorer';
 import apsService from '../../services/apsService';
 import AIRenderOverlay from './AIRenderOverlay';
 import RevitSyncPanel from './RevitSyncPanel';
-import { Sparkles, Camera } from 'lucide-react';
+import { Sparkles, Maximize2, Info, Eye, Zap } from 'lucide-react';
+import { useTheme } from '../../context/ThemeContext';
 
 const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse }) => {
     const viewerContainer = useRef(null);
     const [viewer, setViewer] = useState(null);
     const [error, setError] = useState(null);
     const [showRenderOverlay, setShowRenderOverlay] = useState(false);
+    const { theme } = useTheme();
     const { title = '3D Model Viewer' } = config;
 
     // 1. Initialize Viewer once
@@ -176,75 +178,56 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                     flexDirection: 'column',
                     background: 'var(--color-bg-elevated)',
                     borderRadius: 'var(--radius-md)',
-                    padding: 'var(--spacing-md)'
+                    border: '1px solid var(--color-border)',
+                    overflow: 'hidden'
                 }}
             >
                 <div style={{
+                    padding: '12px 16px',
+                    borderBottom: '1px solid var(--color-border)',
                     display: 'flex',
                     justifyContent: 'space-between',
                     alignItems: 'center',
-                    marginBottom: 'var(--spacing-md)'
+                    background: theme === 'light' ? '#fff' : 'rgba(255,255,255,0.02)'
                 }}>
-                    <h3 style={{
-                        fontSize: 'var(--font-size-base)',
-                        fontWeight: 'var(--font-weight-semibold)',
-                        color: 'var(--color-text-base)'
-                    }}>
-                        {title}
-                    </h3>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--color-text-subdued)' }}>
+                        <span style={{ fontWeight: '500' }}>Project</span>
+                        <span style={{ opacity: 0.4 }}>/</span>
+                        <h3 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)', margin: 0 }}>
+                            {modelName || title}
+                        </h3>
+                    </div>
 
-                    <div style={{
-                        display: 'flex',
-                        gap: 'var(--spacing-xs)'
-                    }}>
+                    <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         {!error && viewer && (
                             <>
-                                <motion.button
-                                    whileHover={{ scale: 1.05 }}
-                                    whileTap={{ scale: 0.95 }}
+                                <Eye
+                                    className="w-3.5 h-3.5 cursor-pointer hover:text-white transition-colors"
+                                    style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }}
                                     onClick={() => {
                                         viewer.isolate(0);
                                         viewer.select([]);
                                         viewer.navigation.setRequestHomeView(true);
                                     }}
-                                    className="btn-icon"
-                                    title="Clear Filters"
-                                    style={{ background: 'rgba(29, 185, 84, 0.2)', color: 'var(--color-primary)' }}
-                                >
-                                    🧹
-                                </motion.button>
-                                <motion.button
-                                    whileHover={{ scale: 1.05 }}
-                                    whileTap={{ scale: 0.95 }}
+                                    title="Clear All"
+                                />
+                                <Zap
+                                    className="w-3.5 h-3.5 cursor-pointer hover:text-white transition-colors"
+                                    style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }}
                                     onClick={() => viewer?.navigation.setRequestHomeView(true)}
-                                    className="btn-icon"
                                     title="Reset View"
-                                >
-                                    🔄
-                                </motion.button>
-                                <motion.button
-                                    whileHover={{ scale: 1.05 }}
-                                    whileTap={{ scale: 0.95 }}
+                                />
+                                <Maximize2
+                                    className="w-3.5 h-3.5 cursor-pointer hover:text-white transition-colors"
+                                    style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }}
                                     onClick={() => viewer?.navigation.setRequestFitToView(true)}
-                                    className="btn-icon"
                                     title="Fit to View"
-                                >
-                                    ⛶
-                                </motion.button>
-                                <motion.button
-                                    whileHover={{ scale: 1.1, backgroundColor: 'rgba(56, 189, 248, 0.2)' }}
-                                    whileTap={{ scale: 0.95 }}
+                                />
+                                <Sparkles
+                                    className="w-3.5 h-3.5 cursor-pointer text-indigo-400 hover:text-indigo-300 transition-colors"
                                     onClick={() => setShowRenderOverlay(true)}
-                                    className="btn-icon"
                                     title="Nano Bana AI Render"
-                                    style={{
-                                        color: 'var(--color-primary)',
-                                        border: '1px solid rgba(56, 189, 248, 0.3)',
-                                        background: 'rgba(56, 189, 248, 0.1)'
-                                    }}
-                                >
-                                    <Sparkles size={16} />
-                                </motion.button>
+                                />
                             </>
                         )}
                     </div>
@@ -321,23 +304,6 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                     </AnimatePresence>
                 </div>
 
-                {modelUrn && modelName && (
-                    <div style={{
-                        marginTop: 'var(--spacing-sm)',
-                        padding: 'var(--spacing-sm)',
-                        background: 'var(--color-bg-press)',
-                        borderRadius: 'var(--radius-sm)',
-                        fontSize: 'var(--font-size-xs)',
-                        color: 'var(--color-text-subdued)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
-                    }}>
-                        <span>
-                            🏗️ {modelName}
-                        </span>
-                    </div>
-                )}
             </motion.div>
         </>
     );

@@ -4,6 +4,7 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { motion } from 'framer-motion';
 import analyticsService from '../../services/analyticsService';
 import { useTheme } from '../../context/ThemeContext';
+import { Maximize2, Info, Eye } from 'lucide-react';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -157,17 +158,34 @@ const PieChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
                 flexDirection: 'column',
                 background: 'var(--color-bg-elevated)',
                 borderRadius: 'var(--radius-md)',
-                padding: 'var(--spacing-md)',
-                border: loading ? '1px solid var(--color-primary)' : '1px solid var(--color-border)'
+                border: '1px solid var(--color-border)',
+                overflow: 'hidden'
             }}
         >
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--spacing-md)' }}>
-                <h3 style={{ fontSize: 'var(--font-size-base)', fontWeight: 'var(--font-weight-semibold)', color: 'var(--color-text-base)' }}>
+            <div style={{
+                padding: '12px 16px',
+                borderBottom: '1px solid var(--color-border)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                background: theme === 'light' ? '#fff' : 'rgba(255,255,255,0.02)'
+            }}>
+                <h3 style={{
+                    fontSize: '13px',
+                    fontWeight: '600',
+                    color: 'var(--color-text-base)',
+                    margin: 0
+                }}>
                     {title} {attribute && `(${attribute})`}
                 </h3>
-                {loading && <div className="spinner-sm"></div>}
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    {loading && <div className="spinner-xs"></div>}
+                    <Eye className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                    <Info className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                    <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                </div>
             </div>
-            <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
+            <div style={{ flex: 1, minHeight: 0, position: 'relative', padding: '16px' }}>
                 <Pie ref={chartRef} data={data} options={options} />
             </div>
         </motion.div>

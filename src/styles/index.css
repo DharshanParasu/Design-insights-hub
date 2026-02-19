@@ -6,11 +6,15 @@
   /* Core Colors */
   --color-bg-base: #030508;
   /* Deep dark background */
-  --color-bg-elevated: rgba(255, 255, 255, 0.05);
-  /* Glass card effect */
-  --color-bg-highlight: rgba(255, 255, 255, 0.1);
-  --color-bg-press: rgba(255, 255, 255, 0.15);
+  --color-bg-elevated: #0f1218;
+  /* Solid elevated background */
+  --color-bg-highlight: #1a1e26;
+  --color-bg-press: #242a35;
   --color-bg-subtle: #0a0c10;
+  --color-hover: #1a1e26;
+  /* Using highlight as base hover */
+  --color-hover-text: #ccf655;
+  /* Lime-400 accent on hover */
 
   /* Text */
   --color-text-base: #ffffff;
@@ -20,9 +24,9 @@
 
   /* Accents */
   --color-primary: #ccf655;
-  /* Volt Lime */
-  --color-primary-hover: #d4ff76;
-  --color-primary-dark: #b0d840;
+  /* Signature Lime */
+  --color-primary-hover: #d9f99d;
+  --color-primary-dark: #84cc16;
 
   --color-accent-blue: #3ecdff;
   /* Cyber Cyan */
@@ -49,12 +53,11 @@
   --spacing-3xl: 64px;
 
   /* Radius */
-  --radius-sm: 4px;
-  --radius-md: 8px;
+  --radius-sm: 6px;
+  --radius-md: 12px;
   --radius-lg: 16px;
-  /* Larger radius for modern feel */
   --radius-xl: 24px;
-  --radius-full: 500px;
+  --radius-full: 9999px;
 
   /* Shadows (with colored glows) */
   --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
@@ -218,7 +221,7 @@ a:hover {
   align-items: center;
   justify-content: center;
   gap: var(--spacing-sm);
-  padding: 8px 20px;
+  padding: 10px 24px;
   font-size: var(--font-size-sm);
   font-weight: var(--font-weight-bold);
   border: none;
@@ -226,7 +229,7 @@ a:hover {
   cursor: pointer;
   transition: all var(--transition-base);
   white-space: nowrap;
-  letter-spacing: .1em;
+  letter-spacing: .05em;
   text-transform: uppercase;
   font-family: var(--font-display);
 }
@@ -237,13 +240,22 @@ a:hover {
 
 .btn-primary {
   background: var(--color-primary);
-  color: #000
+  color: #000;
 }
 
 .btn-primary:hover {
   background: var(--color-primary-hover);
   transform: scale(1.04);
-  box-shadow: 0 0 15px rgba(204, 246, 85, 0.4);
+  box-shadow: 0 0 25px rgba(204, 246, 85, 0.6);
+}
+
+/* Light mode: white text on indigo button */
+:root[data-theme="light"] .btn-primary {
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .btn-primary:hover {
+  box-shadow: 0 0 15px rgba(63, 50, 241, 0.4);
 }
 
 .btn-secondary {
@@ -571,22 +583,30 @@ a:hover {
 
 /* Light Theme Overrides */
 :root[data-theme="light"] {
-  --color-bg-base: #ffffff;
-  --color-bg-elevated: #f4f4f5;
-  --color-bg-highlight: #e4e4e7;
-  --color-bg-press: #d4d4d8;
-  --color-bg-subtle: #f4f4f5;
+  --color-bg-base: #f8fafc;
+  --color-bg-elevated: #ffffff;
+  --color-bg-highlight: #f1f5f9;
+  --color-bg-press: #e2e8f0;
+  --color-bg-subtle: #ffffff;
+  --color-hover: #f1f5f9;
+  /* Using highlight as base hover */
+  --color-hover-text: #3F32F1;
+  /* Indigo accent on hover */
 
-  --color-text-base: #18181b;
-  --color-text-subdued: #71717a;
-  --color-text-bright: #000000;
+  --color-text-base: #1e293b;
+  --color-text-subdued: #64748b;
+  --color-text-bright: #0f172a;
 
-  --color-border: #e4e4e7;
-  --color-border-subtle: #f4f4f5;
+  --color-border: #e2e8f0;
+  --color-border-subtle: #f1f5f9;
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
-  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  /* Primary accent: indigo in light mode (lime in dark) */
+  --color-primary: #3F32F1;
+  --color-primary-hover: #4F46E5;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.1);
 }
 
 /* Ensure body transitions match theme change */

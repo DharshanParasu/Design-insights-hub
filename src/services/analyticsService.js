@@ -7,6 +7,7 @@ class AnalyticsService {
     constructor() {
         this.apsService = apsService;
         this.lastAuditResult = null;
+        this.propertyCache = new Map(); // Cache for property names per model URN
     }
 
     /**
@@ -62,11 +63,16 @@ class AnalyticsService {
             return [];
         }
 
+        const urn = viewer.model.getData().urn;
+        if (this.propertyCache.has(urn)) {
+            console.log('[Analytics] Returning cached property names.');
+            return this.propertyCache.get(urn);
+        }
+
         console.log('[Analytics] Starting ultra-robust property discovery...');
 
         // Layer 1: AEC Data Model
         try {
-            const urn = viewer.model.getData().urn;
             let base64Urn = urn.replace(/-/g, '+').replace(/_/g, '/');
             while (base64Urn.length % 4 !== 0) base64Urn += '=';
             const decodedUrn = atob(base64Urn);
@@ -77,6 +83,7 @@ class AnalyticsService {
                 const aecProps = await this.getModelPropertyNamesAEC(versionId);
                 if (aecProps && aecProps.length > 0) {
                     console.log('[Analytics] Success: AEC Data Model return', aecProps.length, 'props');
+                    this.propertyCache.set(urn, aecProps);
                     return aecProps;
                 }
             }
@@ -87,15 +94,23 @@ class AnalyticsService {
         // Layer 2 & 3: Race or Sequential Fallback
         console.log('[Analytics] Layer 2: Starting PDB Scan...');
         const pdbProps = await this.fetchPropertiesFromPDB(viewer, 45000);
-        if (pdbProps && pdbProps.length > 0) return pdbProps;
+        if (pdbProps && pdbProps.length > 0) {
+            this.propertyCache.set(urn, pdbProps);
+            return pdbProps;
+        }
 
         console.log('[Analytics] Layer 3: PDB failed, trying Deep Scan fallback...');
         const deepProps = await this.fetchPropertiesDeepScan(viewer);
-        if (deepProps && deepProps.length > 0) return deepProps;
+        if (deepProps && deepProps.length > 0) {
+            this.propertyCache.set(urn, deepProps);
+            return deepProps;
+        }
 
         // Last Resort: Sample a few arbitrary dbIds
         console.log('[Analytics] Layer 4: Final attempt - direct sampling...');
-        return await this.samplePropertiesDirectly(viewer);
+        const sampleProps = await this.samplePropertiesDirectly(viewer);
+        this.propertyCache.set(urn, sampleProps);
+        return sampleProps;
     }
 
     async fetchPropertiesFromPDB(viewer, timeoutMs = 30000) {

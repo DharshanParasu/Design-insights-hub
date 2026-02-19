@@ -3,6 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import GridLayout from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
+import { useTheme } from '../../context/ThemeContext';
 import { storageService } from '../../services/storageService';
 import PieChart from '../charts/PieChart';
 import BarChart from '../charts/BarChart';
@@ -11,6 +12,8 @@ import KPICard from '../charts/KPICard';
 import DataTable from '../charts/DataTable';
 import APSViewer from '../viewer/APSViewer';
 import AIChatBot from '../ai/AIChatBot';
+import TreemapChart from '../charts/TreemapChart';
+import LevelsGrid from '../charts/LevelsGrid';
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
 import ModelChecker from '../charts/ModelChecker';
@@ -28,7 +31,9 @@ const componentTypes = [
     { type: 'kpi', component: KPICard },
     { type: 'table', component: DataTable },
     { type: 'schedule', component: ScheduleVisual },
-    { type: 'checker', component: ModelChecker }
+    { type: 'checker', component: ModelChecker },
+    { type: 'treemap', component: TreemapChart },
+    { type: 'levels', component: LevelsGrid }
 ];
 
 class ErrorBoundary extends React.Component {
@@ -82,6 +87,10 @@ const DashboardView = () => {
     const [timelineDate, setTimelineDate] = useState(null);
     const [isFullScreen, setIsFullScreen] = useState(false);
     const [isAIChatOpen, setIsAIChatOpen] = useState(false);
+
+    const { theme } = useTheme();
+    const accent = theme === 'light' ? '#3F32F1' : '#ccf655';
+    const accentRgba = theme === 'light' ? 'rgba(63,50,241,0.3)' : 'rgba(204, 246, 85, 0.3)';
 
     useEffect(() => {
         // EVA icons removed
@@ -454,7 +463,7 @@ const DashboardView = () => {
                     animate={{ rotate: 360 }}
                     transition={{ duration: 1, repeat: Infinity, ease: 'linear' }}
                 >
-                    <Loader2 className="w-12 h-12 text-lime-400" />
+                    <Loader2 className="w-12 h-12" style={{ color: 'var(--color-primary)' }} />
                 </motion.div>
             </div>
         );
@@ -479,10 +488,11 @@ const DashboardView = () => {
                 style={{ overflowY: 'auto' }}
             >
                 {/* Header */}
-                <div className="p-6 border-b border-[var(--color-border)] bg-[var(--color-bg-base)]/80 backdrop-blur-md flex justify-between items-center z-10 sticky top-0 transition-colors duration-200">
-                    <div>
-                        <h1 className="text-2xl font-black text-[var(--color-text-base)] m-0 tracking-tight">{dashboard.name}</h1>
-                        <p className="text-[var(--color-text-muted)] text-sm mt-1">{dashboard.description}</p>
+                <div className="px-6 py-4 bg-[var(--color-bg-base)] border-b border-[var(--color-border)] flex justify-between items-center z-10 sticky top-0 transition-colors duration-200">
+                    <div className="flex items-center gap-2">
+                        <div className="text-[var(--color-text-subdued)] text-xs font-semibold uppercase tracking-widest">{projectId ? 'Project' : 'Analytical Hub'}</div>
+                        <div className="text-[var(--color-text-subdued)] text-xs">/</div>
+                        <h1 className="text-sm font-bold text-[var(--color-text-base)] m-0 tracking-tight">{dashboard.name}</h1>
                     </div>
                     <div className="flex gap-3 items-center">
                         <button
@@ -525,9 +535,9 @@ const DashboardView = () => {
 
                         {viewer && (
                             <div className="flex items-center gap-2 px-3 py-1.5 bg-[var(--color-bg-elevated)] rounded-full border border-[var(--color-border)]">
-                                <label className={`text-xs font-bold cursor-pointer transition-colors flex items-center gap-1.5 ${globalSync ? 'text-lime-400' : 'text-[var(--color-text-muted)]'}`}>
+                                <label className="text-xs font-bold cursor-pointer transition-colors flex items-center gap-1.5" style={{ color: globalSync ? 'var(--color-primary)' : 'var(--color-text-muted)' }}>
                                     <span>
-                                        <Zap className={`w-3.5 h-3.5 ${globalSync ? 'text-lime-400' : 'text-[var(--color-text-muted)]'}`} />
+                                        <RefreshCw className="w-3.5 h-3.5" />
                                     </span>
                                     SYNC
                                 </label>
@@ -536,21 +546,13 @@ const DashboardView = () => {
                                         setGlobalSync(!globalSync);
                                         if (globalSync) setCurrentSelection([]);
                                     }}
-                                    className={`w-8 h-[18px] rounded-full relative cursor-pointer transition-colors border border-[var(--color-border)] flex-shrink-0 ${globalSync ? 'bg-lime-500' : 'bg-[var(--color-bg-base)]'}`}
+                                    className={`w-8 h-[18px] rounded-full relative cursor-pointer transition-colors border border-[var(--color-border)] flex-shrink-0`}
+                                    style={{ background: globalSync ? 'var(--color-primary)' : 'var(--color-bg-base)' }}
                                 >
                                     <div className={`w-[14px] h-[14px] bg-white rounded-full absolute top-[1px] transition-all ${globalSync ? 'left-[15px]' : 'left-[1px]'}`} />
                                 </div>
                             </div>
                         )}
-                        <button
-                            className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-base)] rounded-full font-medium hover:bg-[var(--color-hover)] transition-colors flex items-center gap-2 px-5 py-2 text-sm"
-                            onClick={() => exportUtils.exportToHTML(dashboard, 'dashboard-canvas')}
-                        >
-                            <span>
-                                <FileText className="w-4 h-4 text-cyan-400" />
-                            </span>
-                            Export HTML
-                        </button>
                         <button onClick={() => navigate(projectId ? `/project/${projectId}/dashboard/edit/${id}` : `/dashboard/edit/${id}`)} className="btn btn-secondary rounded-full flex items-center gap-2 border border-[var(--color-border)] text-[var(--color-text-base)] hover:bg-[var(--color-hover)] bg-[var(--color-bg-elevated)]">
                             <span>
                                 <Edit2 className="w-4 h-4" />
@@ -574,9 +576,10 @@ const DashboardView = () => {
                                 key={page.id}
                                 onClick={() => setActivePageId(page.id)}
                                 className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all whitespace-nowrap ${activePageId === page.id
-                                        ? 'bg-lime-500 text-black shadow-[0_0_15px_rgba(132,204,22,0.3)]'
-                                        : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-white border border-[var(--color-border)]'
+                                    ? 'text-white'
+                                    : 'bg-[var(--color-bg-elevated)] text-[var(--color-text-muted)] hover:text-white border border-[var(--color-border)]'
                                     }`}
+                                style={{ background: activePageId === page.id ? 'var(--color-primary)' : '' }}
                             >
                                 {page.name}
                             </button>
@@ -585,18 +588,19 @@ const DashboardView = () => {
                 )}
 
                 {/* Grid Layout */}
-                <div ref={canvasRef} className="flex-1 relative overflow-auto p-6" id="dashboard-canvas">
+                <div ref={canvasRef} className="flex-1 relative overflow-auto p-4" id="dashboard-canvas">
                     <GridLayout
                         className="layout"
                         layout={pageLayout}
                         cols={12}
-                        rowHeight={30}
+                        rowHeight={80}
                         width={canvasWidth}
                         isDraggable={false}
                         isResizable={false}
+                        margin={[2, 2]}
                     >
                         {pageComponents.map(comp => (
-                            <div key={comp.id} className="border border-white/5 rounded-2xl overflow-hidden bg-white/5 backdrop-blur-sm shadow-xl">
+                            <div key={comp.id} className="border border-white/5 rounded-xl overflow-hidden bg-white/5 backdrop-blur-sm shadow-xl">
                                 {renderComponent(comp)}
                             </div>
                         ))}
@@ -626,9 +630,9 @@ const DashboardView = () => {
                                 height: '56px',
                                 borderRadius: '28px',
                                 background: 'var(--color-primary)',
-                                color: '#000',
+                                color: theme === 'light' ? '#fff' : '#000',
                                 border: 'none',
-                                boxShadow: '0 8px 32px rgba(29, 185, 84, 0.4)',
+                                boxShadow: `0 8px 32px ${accentRgba}`,
                                 display: 'flex',
                                 alignItems: 'center',
                                 justifyContent: 'center',

@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import Draggable from 'react-draggable';
 import {
     Wifi, WifiOff, Monitor, Eye, EyeOff, RotateCcw,
     ChevronDown, ChevronUp, Loader2, CheckCircle2,
-    AlertTriangle, XCircle, Link2, GripVertical
+    AlertTriangle, XCircle, Link2, GripVertical, Minimize2
 } from 'lucide-react';
 import revitBridge from '../../services/revitBridgeService';
 
@@ -15,7 +16,8 @@ import revitBridge from '../../services/revitBridgeService';
 const RevitSyncPanel = ({ viewer }) => {
     const [isConnected, setIsConnected] = useState(false);
     const [connectionMode, setConnectionMode] = useState(null);
-    const [isExpanded, setIsExpanded] = useState(false);
+    const [isExpanded, setIsExpanded] = useState(false); // Controls minimized vs expanded
+    const [isPanelOpen, setIsPanelOpen] = useState(true); // Controls panel visibility
     const [lastStatus, setLastStatus] = useState(null);
     const [isSyncing, setIsSyncing] = useState(false);
     const [selectionCount, setSelectionCount] = useState(0);
@@ -30,6 +32,8 @@ const RevitSyncPanel = ({ viewer }) => {
                     setIsConnected(true);
                     setConnectionMode(data.mode);
                     setLastStatus({ type: 'success', message: 'Connected to Revit' });
+                    // Auto-open panel on connect if it was minimized
+                    if (!isExpanded) setIsExpanded(true);
                     break;
                 case 'disconnected':
                     setIsConnected(false);
@@ -53,7 +57,7 @@ const RevitSyncPanel = ({ viewer }) => {
         });
 
         return unsubscribe;
-    }, []);
+    }, [isExpanded]);
 
     // Track viewer selection count
     useEffect(() => {
@@ -135,394 +139,314 @@ const RevitSyncPanel = ({ viewer }) => {
 
     const nodeRef = useRef(null);
 
-    return (
-        <Draggable
-            nodeRef={nodeRef}
-            handle=".drag-handle"
-            bounds="parent"
-            defaultPosition={{ x: window.innerWidth - 350, y: 12 }}
-        >
-            <motion.div
-                ref={nodeRef}
-                initial={{ opacity: 0, y: -10 }}
-                animate={{ opacity: 1, y: 0 }}
-                style={{
-                    position: 'absolute',
-                    zIndex: 100,
-                    minWidth: '240px',
-                    maxWidth: '320px',
-                    cursor: 'move',
-                }}
-            >
-                {/* Main Panel */}
-                <div style={{
-                    background: 'rgba(15, 15, 20, 0.95)',
-                    backdropFilter: 'blur(20px)',
-                    border: '1px solid rgba(255, 255, 255, 0.12)',
-                    borderRadius: '12px',
-                    overflow: 'hidden',
-                    boxShadow: '0 8px 32px rgba(0, 0, 0, 0.5)',
-                }}>
-                    {/* Header — Always visible with drag handle and shortcut buttons */}
-                    <div
-                        className="drag-handle"
-                        style={{
-                            width: '100%',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            padding: '10px 14px',
-                            background: 'rgba(255, 255, 255, 0.02)',
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.05)',
-                            cursor: 'move',
-                        }}
-                    >
-                        {/* Drag Handle Icon */}
-                        <GripVertical size={14} style={{ color: '#6b7280', flexShrink: 0 }} />
+    // Render using Portal to escape parent transforms/clipping
+    if (typeof document === 'undefined') return null;
 
-                        {/* Connection Indicator */}
-                        <div style={{
+    return createPortal(
+        <AnimatePresence mode="wait">
+            {!isExpanded ? (
+                // Minimized "Bubble" State
+                <motion.button
+                    key="bubble"
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.95 }}
+                    onClick={() => setIsExpanded(true)}
+                    style={{
+                        position: 'fixed',
+                        bottom: '24px',
+                        right: '90px', // Offset from AI Chat if needed, or adjust
+                        zIndex: 9999,
+                        width: '48px',
+                        height: '48px',
+                        borderRadius: '50%',
+                        background: isConnected ? 'rgba(74, 222, 128, 0.15)' : 'rgba(15, 15, 20, 0.9)',
+                        backdropFilter: 'blur(10px)',
+                        border: `1px solid ${isConnected ? 'rgba(74, 222, 128, 0.4)' : 'rgba(255, 255, 255, 0.1)'}`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        cursor: 'pointer',
+                        boxShadow: '0 4px 20px rgba(0, 0, 0, 0.4)',
+                        color: isConnected ? '#4ade80' : '#9ca3af',
+                    }}
+                    title="Open Revit Bridge"
+                >
+                    <Monitor size={20} />
+                    {isConnected && (
+                        <span style={{
+                            position: 'absolute',
+                            top: '10px',
+                            right: '10px',
                             width: '8px',
                             height: '8px',
                             borderRadius: '50%',
-                            background: isConnected ? '#4ade80' : '#6b7280',
-                            boxShadow: isConnected ? '0 0 8px rgba(74, 222, 128, 0.6)' : 'none',
-                            transition: 'all 0.3s ease',
-                            flexShrink: 0,
+                            background: '#4ade80',
+                            boxShadow: '0 0 8px #4ade80'
                         }} />
-
-                        <Monitor size={14} style={{ color: isConnected ? '#4ade80' : '#6b7280', flexShrink: 0 }} />
-
-                        <span style={{
-                            flex: 1,
-                            textAlign: 'left',
-                            fontSize: '12px',
-                            fontWeight: 600,
-                            letterSpacing: '0.02em',
-                            color: '#e2e8f0',
+                    )}
+                </motion.button>
+            ) : (
+                // Expanded Draggable Panel
+                <Draggable
+                    nodeRef={nodeRef}
+                    handle=".drag-handle"
+                    // bounds="parent" - Removed to allow dragging anywhere on screen since it's portal'd
+                    defaultPosition={{ x: window.innerWidth - 360, y: window.innerHeight - 400 }}
+                >
+                    <motion.div
+                        key="panel"
+                        ref={nodeRef}
+                        initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                        animate={{ opacity: 1, scale: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                        transition={{ type: "spring", damping: 25, stiffness: 300 }}
+                        style={{
+                            position: 'fixed', // Fixed because we're in a portal
+                            zIndex: 9999,
+                            minWidth: '280px',
+                            maxWidth: '320px',
+                        }}
+                    >
+                        {/* Main Panel */}
+                        <div style={{
+                            background: 'rgba(15, 15, 20, 0.95)',
+                            backdropFilter: 'blur(20px)',
+                            border: '1px solid rgba(255, 255, 255, 0.12)',
+                            borderRadius: '16px',
+                            overflow: 'hidden',
+                            boxShadow: '0 8px 32px rgba(0, 0, 0, 0.6)',
                         }}>
-                            Revit Bridge
-                        </span>
-
-                        {/* Shortcut Buttons - Always Visible */}
-                        {isConnected && (
-                            <div style={{
-                                display: 'flex',
-                                gap: '4px',
-                                flexShrink: 0,
-                            }}>
-                                <motion.button
-                                    whileHover={{ scale: 1.1 }}
-                                    whileTap={{ scale: 0.9 }}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleHighlight();
-                                    }}
-                                    disabled={selectionCount === 0 || isSyncing}
-                                    title={selectionCount > 0 ? `Highlight (${selectionCount} selected)` : 'Select elements in viewer to enable highlight'}
-                                    style={{
-                                        background: selectionCount === 0 || isSyncing
-                                            ? 'rgba(255, 255, 255, 0.03)'
-                                            : 'rgba(96, 165, 250, 0.15)',
-                                        border: 'none',
-                                        borderRadius: '6px',
-                                        padding: '6px',
-                                        cursor: selectionCount === 0 || isSyncing ? 'not-allowed' : 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        opacity: selectionCount === 0 || isSyncing ? 0.4 : 1,
-                                        transition: 'all 0.2s ease',
-                                    }}
-                                >
-                                    <Eye size={14} style={{ color: '#60a5fa' }} />
-                                </motion.button>
-
-                                <motion.button
-                                    whileHover={{ scale: 1.1 }}
-                                    whileTap={{ scale: 0.9 }}
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        handleIsolate();
-                                    }}
-                                    disabled={selectionCount === 0 || isSyncing}
-                                    title={selectionCount > 0 ? `Isolate (${selectionCount} selected)` : 'Select elements in viewer to enable isolate'}
-                                    style={{
-                                        background: selectionCount === 0 || isSyncing
-                                            ? 'rgba(255, 255, 255, 0.03)'
-                                            : 'rgba(192, 132, 252, 0.15)',
-                                        border: 'none',
-                                        borderRadius: '6px',
-                                        padding: '6px',
-                                        cursor: selectionCount === 0 || isSyncing ? 'not-allowed' : 'pointer',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        opacity: selectionCount === 0 || isSyncing ? 0.4 : 1,
-                                        transition: 'all 0.2s ease',
-                                    }}
-                                >
-                                    <EyeOff size={14} style={{ color: '#c084fc' }} />
-                                </motion.button>
-                            </div>
-                        )}
-
-                        {isSyncing && (
-                            <Loader2 size={14} style={{ color: '#60a5fa', animation: 'spin 1s linear infinite', flexShrink: 0 }} />
-                        )}
-
-                        <button
-                            onClick={(e) => {
-                                e.stopPropagation();
-                                setIsExpanded(!isExpanded);
-                            }}
-                            style={{
-                                background: 'none',
-                                border: 'none',
-                                cursor: 'pointer',
-                                padding: '0',
-                                display: 'flex',
-                                alignItems: 'center',
-                                color: '#e2e8f0',
-                                flexShrink: 0,
-                            }}
-                        >
-                            {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </button>
-                    </div>
-
-                    {/* Expanded Content */}
-                    <AnimatePresence>
-                        {isExpanded && (
-                            <motion.div
-                                initial={{ height: 0, opacity: 0 }}
-                                animate={{ height: 'auto', opacity: 1 }}
-                                exit={{ height: 0, opacity: 0 }}
-                                transition={{ duration: 0.2 }}
-                                style={{ overflow: 'hidden' }}
-                            >
-                                <div style={{
-                                    padding: '14px',
+                            {/* Header */}
+                            <div
+                                className="drag-handle"
+                                style={{
+                                    width: '100%',
                                     display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '10px',
-                                }}>
-                                    {/* Connection Status */}
-                                    <div style={{
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    padding: '12px 16px',
+                                    background: 'rgba(255, 255, 255, 0.03)',
+                                    borderBottom: '1px solid rgba(255, 255, 255, 0.06)',
+                                    cursor: 'grab',
+                                }}
+                            >
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <GripVertical size={14} style={{ color: '#6b7280', flexShrink: 0 }} />
+                                    <span style={{
+                                        fontSize: '13px',
+                                        fontWeight: 600,
+                                        color: '#e2e8f0',
+                                        letterSpacing: '0.5px'
+                                    }}>
+                                        Revit Bridge
+                                    </span>
+                                    {isConnected && (
+                                        <div style={{
+                                            padding: '2px 6px',
+                                            borderRadius: '4px',
+                                            background: 'rgba(74, 222, 128, 0.1)',
+                                            border: '1px solid rgba(74, 222, 128, 0.2)',
+                                            color: '#4ade80',
+                                            fontSize: '9px',
+                                            fontWeight: 700,
+                                            textTransform: 'uppercase'
+                                        }}>
+                                            Connected
+                                        </div>
+                                    )}
+                                </div>
+
+                                <button
+                                    onClick={() => setIsExpanded(false)}
+                                    style={{
+                                        background: 'transparent',
+                                        border: 'none',
+                                        color: '#9ca3af',
+                                        cursor: 'pointer',
+                                        padding: '4px',
+                                        borderRadius: '4px',
                                         display: 'flex',
                                         alignItems: 'center',
-                                        gap: '8px',
-                                        padding: '8px 10px',
-                                        background: isConnected
-                                            ? 'rgba(74, 222, 128, 0.08)'
-                                            : 'rgba(107, 114, 128, 0.1)',
-                                        borderRadius: '8px',
-                                        border: `1px solid ${isConnected
-                                            ? 'rgba(74, 222, 128, 0.15)'
-                                            : 'rgba(107, 114, 128, 0.15)'}`,
-                                    }}>
-                                        {isConnected ? (
-                                            <Wifi size={14} style={{ color: '#4ade80' }} />
-                                        ) : (
-                                            <WifiOff size={14} style={{ color: '#6b7280' }} />
-                                        )}
-                                        <span style={{
-                                            flex: 1,
-                                            fontSize: '11px',
-                                            color: isConnected ? '#4ade80' : '#9ca3af',
-                                        }}>
-                                            {isConnected
-                                                ? `Connected (${connectionMode})`
-                                                : 'Disconnected'}
-                                        </span>
+                                        justifyContent: 'center',
+                                        transition: 'all 0.2s'
+                                    }}
+                                    className="hover:bg-white/10 hover:text-white"
+                                >
+                                    <Minimize2 size={14} />
+                                </button>
+                            </div>
+
+                            {/* Content */}
+                            <div style={{ padding: '16px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+
+                                {/* Connection Control */}
+                                {!isConnected && (
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                            <input
+                                                type="text"
+                                                placeholder="wss://relay.example.com (Optional)"
+                                                value={relayUrl}
+                                                onChange={(e) => setRelayUrl(e.target.value)}
+                                                style={{
+                                                    flex: 1,
+                                                    padding: '8px 12px',
+                                                    background: 'rgba(0, 0, 0, 0.3)',
+                                                    border: '1px solid rgba(255, 255, 255, 0.1)',
+                                                    borderRadius: '8px',
+                                                    color: '#e2e8f0',
+                                                    fontSize: '11px',
+                                                    outline: 'none',
+                                                }}
+                                            />
+                                        </div>
                                         <button
                                             onClick={handleConnect}
                                             style={{
-                                                background: isConnected
-                                                    ? 'rgba(239, 68, 68, 0.15)'
-                                                    : 'rgba(74, 222, 128, 0.15)',
+                                                width: '100%',
+                                                padding: '8px',
+                                                background: 'linear-gradient(135deg, #3b82f6 0%, #2563eb 100%)',
                                                 border: 'none',
-                                                borderRadius: '6px',
-                                                padding: '4px 10px',
-                                                fontSize: '10px',
+                                                borderRadius: '8px',
+                                                color: 'white',
+                                                fontSize: '12px',
                                                 fontWeight: 600,
-                                                color: isConnected ? '#f87171' : '#4ade80',
-                                                cursor: 'pointer',
-                                                transition: 'all 0.2s ease',
-                                            }}
-                                        >
-                                            {isConnected ? 'Disconnect' : 'Connect'}
-                                        </button>
-                                    </div>
-
-                                    {/* Relay URL Input (toggle) */}
-                                    <div>
-                                        <button
-                                            onClick={() => setShowSettings(!showSettings)}
-                                            style={{
-                                                background: 'none',
-                                                border: 'none',
-                                                color: '#6b7280',
-                                                fontSize: '10px',
                                                 cursor: 'pointer',
                                                 display: 'flex',
                                                 alignItems: 'center',
-                                                gap: '4px',
-                                                padding: '0',
+                                                justifyContent: 'center',
+                                                gap: '8px',
+                                                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.3)'
                                             }}
                                         >
-                                            <Link2 size={10} />
-                                            {showSettings ? 'Hide relay settings' : 'Relay settings'}
+                                            <Wifi size={14} />
+                                            Connect to Revit
                                         </button>
-
-                                        <AnimatePresence>
-                                            {showSettings && (
-                                                <motion.div
-                                                    initial={{ height: 0, opacity: 0 }}
-                                                    animate={{ height: 'auto', opacity: 1 }}
-                                                    exit={{ height: 0, opacity: 0 }}
-                                                    style={{ marginTop: '6px' }}
-                                                >
-                                                    <input
-                                                        type="text"
-                                                        placeholder="wss://relay.example.com"
-                                                        value={relayUrl}
-                                                        onChange={(e) => setRelayUrl(e.target.value)}
-                                                        style={{
-                                                            width: '100%',
-                                                            padding: '6px 10px',
-                                                            background: 'rgba(255, 255, 255, 0.04)',
-                                                            border: '1px solid rgba(255, 255, 255, 0.08)',
-                                                            borderRadius: '6px',
-                                                            color: '#e2e8f0',
-                                                            fontSize: '11px',
-                                                            outline: 'none',
-                                                            boxSizing: 'border-box',
-                                                        }}
-                                                    />
-                                                    <p style={{
-                                                        margin: '4px 0 0',
-                                                        fontSize: '9px',
-                                                        color: '#6b7280',
-                                                    }}>
-                                                        For online access. Leave empty for localhost.
-                                                    </p>
-                                                </motion.div>
-                                            )}
-                                        </AnimatePresence>
                                     </div>
+                                )}
 
-                                    {/* Sync Actions */}
-                                    {isConnected && (
-                                        <div style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '6px',
-                                        }}>
-                                            <div style={{
-                                                fontSize: '10px',
-                                                color: '#6b7280',
-                                                fontWeight: 500,
-                                                textTransform: 'uppercase',
-                                                letterSpacing: '0.05em',
-                                            }}>
-                                                Sync to Revit {selectionCount > 0 && (
-                                                    <span style={{ color: '#60a5fa' }}>
-                                                        ({selectionCount} selected)
-                                                    </span>
-                                                )}
-                                            </div>
-
-                                            <SyncButton
-                                                icon={<RotateCcw size={14} />}
-                                                label="Reset Revit View"
-                                                onClick={handleReset}
-                                                disabled={isSyncing}
-                                                color="#6b7280"
-                                                fullWidth
-                                            />
-                                        </div>
-                                    )}
-
-                                    {/* Status Feedback */}
-                                    <AnimatePresence>
-                                        {lastStatus && (
-                                            <motion.div
-                                                initial={{ opacity: 0, y: 5 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                exit={{ opacity: 0, y: -5 }}
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '6px',
-                                                    padding: '6px 10px',
-                                                    borderRadius: '6px',
-                                                    fontSize: '11px',
-                                                    background: lastStatus.type === 'success'
-                                                        ? 'rgba(74, 222, 128, 0.08)'
-                                                        : lastStatus.type === 'warning'
-                                                            ? 'rgba(251, 191, 36, 0.08)'
-                                                            : 'rgba(248, 113, 113, 0.08)',
-                                                    color: lastStatus.type === 'success'
-                                                        ? '#4ade80'
-                                                        : lastStatus.type === 'warning'
-                                                            ? '#fbbf24'
-                                                            : '#f87171',
-                                                }}
-                                            >
-                                                {getStatusIcon()}
-                                                <span>{lastStatus.message}</span>
-                                            </motion.div>
-                                        )}
-                                    </AnimatePresence>
+                                {/* Main Actions Grid */}
+                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                                    <SyncButton
+                                        icon={<Eye size={14} />}
+                                        label="Highlight"
+                                        onClick={handleHighlight}
+                                        disabled={!isConnected || selectionCount === 0 || isSyncing}
+                                        color="#60a5fa"
+                                        title={selectionCount > 0 ? `Highlight ${selectionCount} elements in Revit` : 'Select elements first'}
+                                    />
+                                    <SyncButton
+                                        icon={<EyeOff size={14} />}
+                                        label="Isolate"
+                                        onClick={handleIsolate}
+                                        disabled={!isConnected || selectionCount === 0 || isSyncing}
+                                        color="#c084fc"
+                                        title="Isolate selection in Revit"
+                                    />
+                                    <SyncButton
+                                        icon={<RotateCcw size={14} />}
+                                        label="Reset View"
+                                        onClick={handleReset}
+                                        disabled={!isConnected || isSyncing}
+                                        color="#9ca3af"
+                                        fullWidth
+                                    />
                                 </div>
-                            </motion.div>
-                        )}
-                    </AnimatePresence>
-                </div>
 
-                {/* Spin animation */}
-                <style>{`
-                    @keyframes spin {
-                        from { transform: rotate(0deg); }
-                        to { transform: rotate(360deg); }
-                    }
-                `}</style>
-            </motion.div>
-        </Draggable>
+                                {/* Status Feedback */}
+                                <AnimatePresence>
+                                    {lastStatus && (
+                                        <motion.div
+                                            initial={{ opacity: 0, height: 0 }}
+                                            animate={{ opacity: 1, height: 'auto' }}
+                                            exit={{ opacity: 0, height: 0 }}
+                                            style={{
+                                                fontSize: '11px',
+                                                padding: '8px 12px',
+                                                background: lastStatus.type === 'success' ? 'rgba(74, 222, 128, 0.1)' : 'rgba(248, 113, 113, 0.1)',
+                                                border: `1px solid ${lastStatus.type === 'success' ? 'rgba(74, 222, 128, 0.2)' : 'rgba(248, 113, 113, 0.2)'}`,
+                                                borderRadius: '8px',
+                                                color: lastStatus.type === 'success' ? '#4ade80' : '#f87171',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: '8px'
+                                            }}
+                                        >
+                                            {getStatusIcon()}
+                                            {lastStatus.message}
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+
+                                {/* Disconnect Button (Small) */}
+                                {isConnected && (
+                                    <div style={{ borderTop: '1px solid rgba(255, 255, 255, 0.1)', paddingTop: '12px', marginTop: '-4px' }}>
+                                        <button
+                                            onClick={handleConnect}
+                                            style={{
+                                                width: '100%',
+                                                background: 'rgba(248, 113, 113, 0.1)',
+                                                border: '1px solid rgba(248, 113, 113, 0.2)',
+                                                borderRadius: '6px',
+                                                padding: '6px',
+                                                color: '#f87171',
+                                                fontSize: '10px',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                justifyContent: 'center',
+                                                gap: '6px'
+                                            }}
+                                        >
+                                            <WifiOff size={12} />
+                                            Disconnect Bridge
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </motion.div>
+                </Draggable>
+            )}
+        </AnimatePresence>,
+        document.body
     );
 };
 
 /**
  * Individual sync action button
  */
-const SyncButton = ({ icon, label, onClick, disabled, color, fullWidth }) => (
+const SyncButton = ({ icon, label, onClick, disabled, color, fullWidth, title }) => (
     <motion.button
         whileHover={disabled ? {} : { scale: 1.02 }}
         whileTap={disabled ? {} : { scale: 0.98 }}
         onClick={onClick}
         disabled={disabled}
+        title={title}
         style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '6px',
-            padding: '8px 12px',
+            gap: '8px',
+            padding: '10px',
             background: disabled
-                ? 'rgba(255, 255, 255, 0.02)'
+                ? 'rgba(255, 255, 255, 0.03)'
                 : `${color}15`,
-            border: `1px solid ${disabled ? 'rgba(255, 255, 255, 0.04)' : `${color}25`}`,
-            borderRadius: '8px',
+            border: `1px solid ${disabled ? 'rgba(255, 255, 255, 0.06)' : `${color}30`}`,
+            borderRadius: '10px',
             color: disabled ? '#4b5563' : color,
             fontSize: '11px',
             fontWeight: 600,
             cursor: disabled ? 'not-allowed' : 'pointer',
-            opacity: disabled ? 0.5 : 1,
-            transition: 'all 0.2s ease',
             gridColumn: fullWidth ? '1 / -1' : undefined,
+            transition: 'all 0.2s ease',
         }}
     >
-        {icon}
+        {isSyncing && !disabled ? <Loader2 size={14} className="animate-spin" /> : icon}
         {label}
     </motion.button>
 );
