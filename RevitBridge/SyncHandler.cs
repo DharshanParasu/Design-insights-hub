@@ -62,6 +62,10 @@ namespace RevitBridge
                         IsolateElements(uiDoc, doc, cmd);
                         break;
 
+                    case "apply_colors":
+                        ApplyColors(uiDoc, doc, cmd);
+                        break;
+
                     case "reset":
                         ResetView(uiDoc, doc, cmd);
                         break;
@@ -144,6 +148,15 @@ namespace RevitBridge
             {
                 tx.Start();
                 activeView.DisableTemporaryViewMode(TemporaryViewMode.TemporaryHideIsolate);
+                
+                // Also clear all overrides (colors)
+                var elementsInView = new FilteredElementCollector(doc, activeView.Id).ToElementIds();
+                var emptySettings = new OverrideGraphicSettings();
+                foreach (var eid in elementsInView)
+                {
+                    try { activeView.SetElementOverrides(eid, emptySettings); } catch { }
+                }
+
                 tx.Commit();
             }
 
@@ -152,6 +165,108 @@ namespace RevitBridge
 
             Logger.Log("View reset — isolation cleared, selection cleared.");
             App.SendStatus("success", "View reset.", cmd.SessionId, 0);
+        }
+
+        /// <summary>
+        /// Apply thematic colors to elements by overriding Graphics in the active view.
+        /// </summary>
+        private void ApplyColors(UIDocument uiDoc, Document doc, SyncCommand cmd)
+        {
+            var activeView = doc.ActiveView;
+            int totalColorsApplied = 0;
+
+            if (cmd.ColorMapping == null) cmd.ColorMapping = new Dictionary<string, List<string>>();
+
+            using (var tx = new Transaction(doc, "ACC Bridge - Sync Colors"))
+            {
+                tx.Start();
+
+                // Clear existing overrides in the active view first
+                var elementsInView = new FilteredElementCollector(doc, activeView.Id).ToElementIds();
+                var emptySettings = new OverrideGraphicSettings();
+                foreach (var eid in elementsInView)
+                {
+                    try { activeView.SetElementOverrides(eid, emptySettings); } catch { }
+                }
+
+                // Find a solid fill pattern for the surface foreground
+                ElementId solidFillId = GetSolidFillPatternId(doc);
+
+                foreach (var kvp in cmd.ColorMapping)
+                {
+                    string hexColor = kvp.Key;
+                    List<string> uniqueIds = kvp.Value;
+
+                    var elementIds = ResolveElementIds(doc, uniqueIds);
+                    if (elementIds.Count == 0) continue;
+
+                    Color revitColor = ParseHexColor(hexColor);
+                    if (revitColor == null) continue;
+
+                    OverrideGraphicSettings ogs = new OverrideGraphicSettings();
+                    ogs.SetProjectionLineColor(revitColor);
+                    ogs.SetSurfaceForegroundPatternColor(revitColor);
+                    
+                    if (solidFillId != ElementId.InvalidElementId)
+                    {
+                        ogs.SetSurfaceForegroundPatternId(solidFillId);
+                    }
+
+                    foreach (var id in elementIds)
+                    {
+                        try
+                        {
+                            activeView.SetElementOverrides(id, ogs);
+                            totalColorsApplied++;
+                        }
+                        catch (Exception ex)
+                        {
+                             Logger.Log($"Error applying color to element {id}: {ex.Message}");
+                        }
+                    }
+                }
+
+                tx.Commit();
+            }
+
+            Logger.Log($"Applied thematic colors to {totalColorsApplied} elements.");
+            App.SendStatus("success", $"Applied thematic colors to {totalColorsApplied} elements.", cmd.SessionId, totalColorsApplied);
+        }
+
+        private Color ParseHexColor(string hex)
+        {
+            try
+            {
+                if (hex.StartsWith("#")) hex = hex.Substring(1);
+                if (hex.Length == 6 || hex.Length == 8)
+                {
+                    byte r = Convert.ToByte(hex.Substring(0, 2), 16);
+                    byte g = Convert.ToByte(hex.Substring(2, 2), 16);
+                    byte b = Convert.ToByte(hex.Substring(4, 2), 16);
+                    return new Color(r, g, b);
+                }
+                return null;
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private ElementId GetSolidFillPatternId(Document doc)
+        {
+            var fillPatterns = new FilteredElementCollector(doc)
+                .OfClass(typeof(FillPatternElement))
+                .Cast<FillPatternElement>();
+
+            foreach (var fp in fillPatterns)
+            {
+                if (fp.GetFillPattern().IsSolidFill)
+                {
+                    return fp.Id;
+                }
+            }
+            return ElementId.InvalidElementId;
         }
 
         /// <summary>

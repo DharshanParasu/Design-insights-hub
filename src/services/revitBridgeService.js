@@ -265,6 +265,69 @@ class RevitBridgeService {
         return this.syncToRevit(action, externalIds);
     }
 
+    /**
+     * Send thematic colors to Revit
+     * @param {object} viewer - APS Viewer instance
+     * @param {object} thematicColors - Map of { hexColor: [dbId, ...] }
+     */
+    async syncColorsToRevit(viewer, thematicColors) {
+        if (!viewer || !thematicColors || Object.keys(thematicColors).length === 0) return false;
+        return this._sendColorMapping(viewer, thematicColors);
+    }
+
+    /**
+     * Clear all persistent thematic colors in Revit.
+     * @param {object} viewer - APS Viewer instance
+     */
+    async clearColorsInRevit(viewer) {
+        if (!viewer) return false;
+        return this._sendColorMapping(viewer, {}); // Sending empty map triggers clear-then-do-nothing in Revit
+    }
+
+    /**
+     * Internal helper to send color mappings to Revit.
+     */
+    async _sendColorMapping(viewer, colorMappingInput) {
+        try {
+            // Get mapping once to avoid multiple async calls
+            const externalIdMapping = await new Promise((resolve, reject) => {
+                viewer.model.getExternalIdMapping(resolve, reject);
+            });
+
+            const dbIdToExternalId = {};
+            for (const [externalId, dbId] of Object.entries(externalIdMapping)) {
+                dbIdToExternalId[dbId] = externalId;
+            }
+
+            const colorMapping = {};
+            for (const [hexColor, dbIds] of Object.entries(colorMappingInput)) {
+                const externalIds = dbIds.map(id => dbIdToExternalId[id]).filter(Boolean);
+                if (externalIds.length > 0) {
+                    colorMapping[hexColor] = externalIds;
+                }
+            }
+
+            if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+                console.warn('[RevitBridge] Not connected. Cannot send apply_colors command.');
+                return false;
+            }
+
+            const message = {
+                type: 'sync-to-revit',
+                action: 'apply_colors',
+                colorMapping: colorMapping,
+                sessionId: this.sessionId
+            };
+
+            this.ws.send(JSON.stringify(message));
+            console.log(`[RevitBridge] Sent: apply_colors with ${Object.keys(colorMapping).length} colors`);
+            return true;
+        } catch (err) {
+            console.error('[RevitBridge] Failed to sync colors:', err);
+            return false;
+        }
+    }
+
     // ── Event Handling ─────────────────────────────────────────────────
 
     /**

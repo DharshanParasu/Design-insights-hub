@@ -88,6 +88,9 @@ const DashboardView = () => {
     const [isFullScreen, setIsFullScreen] = useState(false);
     const [isAIChatOpen, setIsAIChatOpen] = useState(false);
 
+    // Revit Bridge Sync State
+    const [currentThematicColors, setCurrentThematicColors] = useState({});
+
     const { theme } = useTheme();
     const accent = theme === 'light' ? '#3F32F1' : '#ccf655';
     const accentRgba = theme === 'light' ? 'rgba(63,50,241,0.3)' : 'rgba(204, 246, 85, 0.3)';
@@ -255,18 +258,31 @@ const DashboardView = () => {
         }
     };
 
-    const handleThematicColorChange = (aggregation, colorMap) => {
+    const handleThematicColorChange = (aggregation, colorMap, isClear = false) => {
         try {
-            if (!viewer || !aggregation || !colorMap) return;
+            if (!viewer || !aggregation) return;
+
+            if (isClear || !colorMap) {
+                viewer.clearThemingColors();
+                setCurrentThematicColors({});
+                return;
+            }
+
             viewer.clearThemingColors();
+            const newThematicColors = {};
+
             Object.keys(aggregation).forEach((label, idx) => {
                 const dbIds = aggregation[label].dbIds || aggregation[label];
                 const colorHex = Array.isArray(colorMap) ? colorMap[idx] : colorMap[label];
                 if (colorHex && dbIds) {
+                    if (!newThematicColors[colorHex]) newThematicColors[colorHex] = [];
+                    newThematicColors[colorHex].push(...dbIds);
+
                     const vec4 = hexToVector4(colorHex);
                     if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
                 }
             });
+            setCurrentThematicColors(newThematicColors);
         } catch (err) {
             console.error("Error changing thematic colors:", err);
         }
@@ -311,6 +327,7 @@ const DashboardView = () => {
                     modelName={globalModel?.name}
                     onViewerReady={handleViewerReady}
                     onModelLoaded={handleModelLoaded}
+                    currentThematicColors={currentThematicColors}
                 />
             );
         }

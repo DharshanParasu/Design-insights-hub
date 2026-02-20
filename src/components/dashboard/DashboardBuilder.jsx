@@ -144,6 +144,9 @@ const DashboardBuilder = () => {
 
     const [isFullScreen, setIsFullScreen] = useState(false);
 
+    // Revit Bridge Sync State
+    const [currentThematicColors, setCurrentThematicColors] = useState({});
+
     useEffect(() => {
         console.log('[DashboardBuilder] useEffect triggered. ID:', id);
         if (id) {
@@ -493,18 +496,31 @@ const DashboardBuilder = () => {
         }
     };
 
-    const handleThematicColorChange = (aggregation, colorMap) => {
+    const handleThematicColorChange = (aggregation, colorMap, isClear = false) => {
         try {
-            if (!viewer || !aggregation || !colorMap) return;
+            if (!viewer || !aggregation) return;
+
+            if (isClear || !colorMap) {
+                viewer.clearThemingColors();
+                setCurrentThematicColors({});
+                return;
+            }
+
             viewer.clearThemingColors();
+            const newThematicColors = {};
+
             Object.keys(aggregation).forEach((label, idx) => {
                 const dbIds = aggregation[label].dbIds || aggregation[label];
                 const colorHex = Array.isArray(colorMap) ? colorMap[idx] : colorMap[label];
                 if (colorHex && dbIds) {
+                    if (!newThematicColors[colorHex]) newThematicColors[colorHex] = [];
+                    newThematicColors[colorHex].push(...dbIds);
+
                     const vec4 = hexToVector4(colorHex);
                     if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
                 }
             });
+            setCurrentThematicColors(newThematicColors);
         } catch (err) {
             console.error("Error setting thematic colors:", err);
         }
@@ -524,6 +540,7 @@ const DashboardBuilder = () => {
                     modelName={projectData?.model?.name}
                     onViewerReady={handleViewerReady}
                     onModelLoaded={handleModelLoaded}
+                    currentThematicColors={currentThematicColors}
                     onRequestFileBrowse={() => {
                         setFileExplorerTarget('viewer');
                         setShowFileExplorer(true);

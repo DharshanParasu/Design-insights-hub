@@ -24,6 +24,12 @@ namespace RevitBridge
         public string SessionId { get; set; }
 
         /// <summary>
+        /// Map of Hex Colors to Lists of Revit UniqueIds.
+        /// Used for apply_colors action.
+        /// </summary>
+        public Dictionary<string, List<string>> ColorMapping { get; set; }
+
+        /// <summary>
         /// Message type identifier (e.g. "sync-to-revit", "register")
         /// </summary>
         public string Type { get; set; }

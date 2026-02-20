@@ -4,7 +4,7 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import { motion } from 'framer-motion';
 import analyticsService from '../../services/analyticsService';
 import { useTheme } from '../../context/ThemeContext';
-import { Maximize2, Info, Eye } from 'lucide-react';
+import { Maximize2, Info, Eye, Palette } from 'lucide-react';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -24,6 +24,12 @@ const PieChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
     const [chartData, setChartData] = useState(null);
     const [aggregation, setAggregation] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [isColorSyncActive, setIsColorSyncActive] = useState(config.applyColorsToModel || false);
+
+    // Update state if config changes externally
+    useEffect(() => {
+        setIsColorSyncActive(config.applyColorsToModel || false);
+    }, [config.applyColorsToModel]);
 
     useEffect(() => {
         if (viewer && attribute) {
@@ -82,10 +88,16 @@ const PieChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
     };
 
     useEffect(() => {
-        if (chartData && aggregation && config.applyColorsToModel && onThematicColorChange) {
-            onThematicColorChange(aggregation, chartData.datasets[0].backgroundColor);
+        if (chartData && aggregation && onThematicColorChange) {
+            if (isColorSyncActive) {
+                onThematicColorChange(aggregation, chartData.datasets[0].backgroundColor);
+            } else {
+                // When turned off, we want to clear thematic colors.
+                // We pass null colors to indicate clearing.
+                onThematicColorChange(aggregation, null, true); // true = isClear
+            }
         }
-    }, [chartData, aggregation, config.applyColorsToModel]);
+    }, [chartData, aggregation, isColorSyncActive]);
 
     const data = chartData || customData || {
         labels: ['Concrete', 'Steel', 'Glass', 'Wood', 'Other'],
@@ -180,6 +192,31 @@ const PieChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
                 </h3>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     {loading && <div className="spinner-xs"></div>}
+
+                    {/* Sync Color Toggle */}
+                    {onThematicColorChange && (
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                background: isColorSyncActive ? 'var(--color-primary-alpha)' : 'transparent',
+                                borderRadius: '4px',
+                                padding: '2px 4px',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease',
+                                border: isColorSyncActive ? '1px solid var(--color-primary)' : '1px solid transparent'
+                            }}
+                            onClick={() => setIsColorSyncActive(!isColorSyncActive)}
+                            title={isColorSyncActive ? "Disable color sync to model" : "Sync colors to model"}
+                        >
+                            <Palette
+                                className="w-3.5 h-3.5"
+                                style={{ color: isColorSyncActive ? 'var(--color-primary)' : 'var(--color-text-subdued)' }}
+                            />
+                        </div>
+                    )}
+
                     <Eye className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
                     <Info className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
                     <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />

@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, AlertCircle, CheckCircle2, XCircle, Info, ChevronDown, ChevronUp, ChevronRight, Download, Eye, Layout, LayoutGrid, List, RotateCcw, ArrowLeft, Layers } from 'lucide-react';
 import analyticsService from '../../services/analyticsService';
 
-const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }) => {
+const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig, onThematicColorChange }) => {
     const [auditResults, setAuditResults] = useState(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(null);
@@ -113,6 +113,17 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
             viewer.isolate(allTargetIds);
             viewer.fitToView(allTargetIds);
         }
+
+        // Notify parent of thematic colors for Revit Bridge sync
+        if (onThematicColorChange) {
+            const auditColors = {};
+            if (failingDbIds?.length > 0) auditColors['#ef4444'] = failingDbIds;
+            if (passingDbIds?.length > 0) auditColors['#10b981'] = passingDbIds;
+            if (ignoredDbIds?.length > 0) auditColors['#9ca3af'] = ignoredDbIds;
+
+            // Pass the aggregation map and the same color map
+            onThematicColorChange(auditColors, { '#ef4444': '#ef4444', '#10b981': '#10b981', '#9ca3af': '#9ca3af' });
+        }
     };
 
     const handleResetView = () => {
@@ -121,6 +132,11 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig }
         viewer.isolate(0);
         viewer.showAll();
         viewer.setViewFromFile();
+
+        // Clear thematic colors globally
+        if (onThematicColorChange) {
+            onThematicColorChange(null, null, true);
+        }
     };
 
     // Small SVG Donut Component

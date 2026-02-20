@@ -7,7 +7,7 @@ import RevitSyncPanel from './RevitSyncPanel';
 import { Sparkles, Maximize2, Info, Eye, Zap } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
-const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse }) => {
+const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse, currentThematicColors }) => {
     const viewerContainer = useRef(null);
     const [viewer, setViewer] = useState(null);
     const [error, setError] = useState(null);
@@ -288,11 +288,6 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                         </div>
                     )}
 
-                    {/* Revit Bridge Sync Panel */}
-                    {viewer && modelUrn && (
-                        <RevitSyncPanel viewer={viewer} />
-                    )}
-
                     <AnimatePresence>
                         {showRenderOverlay && (
                             <AIRenderOverlay
@@ -303,6 +298,11 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                         )}
                     </AnimatePresence>
                 </div>
+
+                {/* Revit Bridge Sync Panel - Bottom Bar */}
+                {viewer && modelUrn && (
+                    <RevitSyncPanel viewer={viewer} thematicColors={currentThematicColors} />
+                )}
 
             </motion.div>
         </>

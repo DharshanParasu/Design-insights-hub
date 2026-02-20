@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
 import { Bar } from 'react-chartjs-2';
-import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend } from 'chart.js';
+import { Chart as ChartJS, CategoryScale, LinearScale, BarElement, Title, Tooltip as ChartTooltip, Legend } from 'chart.js';
 import { motion } from 'framer-motion';
 import analyticsService from '../../services/analyticsService';
 import { useTheme } from '../../context/ThemeContext';
-import { Maximize2, Info, Eye } from 'lucide-react';
+import { Maximize2, Info, Eye, Palette } from 'lucide-react';
 
-ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
+ChartJS.register(CategoryScale, LinearScale, BarElement, Title, ChartTooltip, Legend);
 
 const BarChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, scopedDbIds, joinedData, masterData, timelineDate, globalSync }) => {
     const { theme } = useTheme();
@@ -24,6 +24,12 @@ const BarChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
     const [chartData, setChartData] = useState(null);
     const [aggregation, setAggregation] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [isColorSyncActive, setIsColorSyncActive] = useState(config.applyColorsToModel || false);
+
+    // Update state if config changes externally (e.g., from DashboardBuilder)
+    useEffect(() => {
+        setIsColorSyncActive(config.applyColorsToModel || false);
+    }, [config.applyColorsToModel]);
 
     useEffect(() => {
         if (viewer && attribute) {
@@ -79,10 +85,14 @@ const BarChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
     };
 
     useEffect(() => {
-        if (chartData && aggregation && config.applyColorsToModel && onThematicColorChange) {
-            onThematicColorChange(aggregation, chartData.datasets[0].backgroundColor);
+        if (chartData && aggregation && onThematicColorChange) {
+            if (isColorSyncActive) {
+                onThematicColorChange(aggregation, chartData.datasets[0].backgroundColor);
+            } else {
+                onThematicColorChange(aggregation, null, true);
+            }
         }
-    }, [chartData, aggregation, config.applyColorsToModel]);
+    }, [chartData, aggregation, isColorSyncActive]);
 
     const data = chartData || customData || {
         labels: ['Foundation', 'Structure', 'Walls', 'Roof', 'MEP', 'Finishes'],
@@ -155,7 +165,7 @@ const BarChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
                 const dbIds = aggregation[label].dbIds || aggregation[label];
 
                 // Get the color of the clicked bar
-                const color = config.applyColorsToModel ? data.datasets[0].backgroundColor[index] : null;
+                const color = isColorSyncActive ? data.datasets[0].backgroundColor[index] : null;
 
                 console.log(`[BarChart] Clicked "${label}", mapping to ${dbIds?.length || 0} elements. Color: ${color}`);
                 onDataClick(dbIds, color);
@@ -195,6 +205,28 @@ const BarChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, sco
                 </h3>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                     {loading && <div className="spinner-xs"></div>}
+                    {onThematicColorChange && (
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                background: isColorSyncActive ? 'var(--color-primary-alpha)' : 'transparent',
+                                borderRadius: '4px',
+                                padding: '2px 4px',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease',
+                                border: isColorSyncActive ? '1px solid var(--color-primary)' : '1px solid transparent'
+                            }}
+                            onClick={() => setIsColorSyncActive(!isColorSyncActive)}
+                            title={isColorSyncActive ? "Disable color sync to model" : "Sync colors to model"}
+                        >
+                            <Palette
+                                className="w-3.5 h-3.5"
+                                style={{ color: isColorSyncActive ? 'var(--color-primary)' : 'var(--color-text-subdued)' }}
+                            />
+                        </div>
+                    )}
                     <Eye className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
                     <Info className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
                     <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />

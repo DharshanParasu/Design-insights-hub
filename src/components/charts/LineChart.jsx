@@ -4,14 +4,21 @@ import { Chart as ChartJS, CategoryScale, LinearScale, PointElement, LineElement
 import { motion } from 'framer-motion';
 import { useTheme } from '../../context/ThemeContext';
 import analyticsService from '../../services/analyticsService';
+import { Maximize2, Info, Eye, Palette } from 'lucide-react';
 
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend, Filler);
 
-const LineChart = ({ config = {}, viewer, onDataClick, scopedDbIds, joinedData, masterData, timelineDate, globalSync }) => {
+const LineChart = ({ config = {}, viewer, onDataClick, onThematicColorChange, scopedDbIds, joinedData, masterData, timelineDate, globalSync }) => {
     const { theme } = useTheme();
     const { title = 'Line Chart', data: customData, attribute, filters, logicalOperator } = config;
     const [chartData, setChartData] = useState(null);
+    const [aggregation, setAggregation] = useState(null);
     const [loading, setLoading] = useState(false);
+    const [isColorSyncActive, setIsColorSyncActive] = useState(config.applyColorsToModel || false);
+
+    useEffect(() => {
+        setIsColorSyncActive(config.applyColorsToModel || false);
+    }, [config.applyColorsToModel]);
 
     // Define theme-aware colors for Chart.js
     const chartColors = {
@@ -52,6 +59,7 @@ const LineChart = ({ config = {}, viewer, onDataClick, scopedDbIds, joinedData, 
             } else {
                 console.log('[LineChart] Using Viewer Query Fallback');
                 const agg = await analyticsService.aggregateByProperty(viewer, attribute, filters, logicalOperator, null, scopedDbIds, joinedData);
+                setAggregation(agg.data);
                 result = analyticsService.getChartData(agg.data);
             }
 
@@ -81,6 +89,19 @@ const LineChart = ({ config = {}, viewer, onDataClick, scopedDbIds, joinedData, 
             setLoading(false);
         }
     };
+
+    useEffect(() => {
+        if (chartData && aggregation && onThematicColorChange) {
+            if (isColorSyncActive) {
+                // Line chart uses a single color. Map it across all labels.
+                const singleColor = chartData.datasets[0].borderColor;
+                const colorMap = chartData.labels.map(() => singleColor);
+                onThematicColorChange(aggregation, colorMap);
+            } else {
+                onThematicColorChange(aggregation, null, true);
+            }
+        }
+    }, [chartData, aggregation, isColorSyncActive]);
 
     const data = chartData || customData || {
         labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
@@ -185,7 +206,34 @@ const LineChart = ({ config = {}, viewer, onDataClick, scopedDbIds, joinedData, 
                 <h3 style={{ fontSize: 'var(--font-size-lg)', fontWeight: 'var(--font-weight-semibold)', color: 'var(--color-text-base)' }}>
                     {title}
                 </h3>
-                {loading && <div className="spinner-sm"></div>}
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    {loading && <div className="spinner-sm"></div>}
+                    {onThematicColorChange && (
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                background: isColorSyncActive ? 'var(--color-primary-alpha)' : 'transparent',
+                                borderRadius: '4px',
+                                padding: '2px 4px',
+                                cursor: 'pointer',
+                                transition: 'all 0.2s ease',
+                                border: isColorSyncActive ? '1px solid var(--color-primary)' : '1px solid transparent'
+                            }}
+                            onClick={() => setIsColorSyncActive(!isColorSyncActive)}
+                            title={isColorSyncActive ? "Disable color sync to model" : "Sync colors to model"}
+                        >
+                            <Palette
+                                className="w-3.5 h-3.5"
+                                style={{ color: isColorSyncActive ? 'var(--color-primary)' : 'var(--color-text-subdued)' }}
+                            />
+                        </div>
+                    )}
+                    <Eye className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                    <Info className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                    <Maximize2 className="w-3.5 h-3.5" style={{ color: 'var(--color-text-subdued)', opacity: 0.6 }} />
+                </div>
             </div>
             <div style={{ flex: 1, minHeight: 0, position: 'relative' }}>
                 <Line data={data} options={options} />
