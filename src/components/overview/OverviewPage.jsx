@@ -365,6 +365,8 @@ const OverviewPage = () => {
 };
 
 const CreateDashboardModal = ({ projectId, onClose, onCreated }) => {
+    const { theme } = useTheme();
+    const accentRgba = theme === 'light' ? 'rgba(63,50,241,0.3)' : 'rgba(204,246,85,0.3)';
     const [name, setName] = useState('');
     const [description, setDescription] = useState('');
     const [error, setError] = useState('');

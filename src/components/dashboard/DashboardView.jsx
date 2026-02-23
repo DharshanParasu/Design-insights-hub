@@ -11,16 +11,17 @@ import LineChart from '../charts/LineChart';
 import KPICard from '../charts/KPICard';
 import DataTable from '../charts/DataTable';
 import APSViewer from '../viewer/APSViewer';
-import AIChatBot from '../ai/AIChatBot';
+
 import TreemapChart from '../charts/TreemapChart';
 import LevelsGrid from '../charts/LevelsGrid';
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
 import ModelChecker from '../charts/ModelChecker';
+import ClashInspector from '../charts/ClashInspector';
 import exportUtils from '../../utils/exportUtils';
 import { analyticsService } from '../../services/analyticsService';
 import apsService from '../../services/apsService';
-import { RefreshCw, Zap, FileText, Edit2, LogOut, Loader2, Maximize2, Minimize2, MessageSquare, X } from 'lucide-react';
+import { RefreshCw, Zap, FileText, Edit2, LogOut, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
 
 const componentTypes = [
     { type: 'viewer', component: APSViewer },
@@ -33,7 +34,8 @@ const componentTypes = [
     { type: 'schedule', component: ScheduleVisual },
     { type: 'checker', component: ModelChecker },
     { type: 'treemap', component: TreemapChart },
-    { type: 'levels', component: LevelsGrid }
+    { type: 'levels', component: LevelsGrid },
+    // { type: 'clashes', component: ClashInspector },
 ];
 
 class ErrorBoundary extends React.Component {
@@ -86,7 +88,7 @@ const DashboardView = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [timelineDate, setTimelineDate] = useState(null);
     const [isFullScreen, setIsFullScreen] = useState(false);
-    const [isAIChatOpen, setIsAIChatOpen] = useState(false);
+
 
     // Revit Bridge Sync State
     const [currentThematicColors, setCurrentThematicColors] = useState({});
@@ -260,28 +262,43 @@ const DashboardView = () => {
 
     const handleThematicColorChange = (aggregation, colorMap, isClear = false) => {
         try {
-            if (!viewer || !aggregation) return;
-
-            if (isClear || !colorMap) {
-                viewer.clearThemingColors();
+            if (isClear || !aggregation) {
+                if (viewer) viewer.clearThemingColors();
                 setCurrentThematicColors({});
                 return;
             }
 
+            if (!viewer) return;
             viewer.clearThemingColors();
             const newThematicColors = {};
 
-            Object.keys(aggregation).forEach((label, idx) => {
-                const dbIds = aggregation[label].dbIds || aggregation[label];
-                const colorHex = Array.isArray(colorMap) ? colorMap[idx] : colorMap[label];
-                if (colorHex && dbIds) {
-                    if (!newThematicColors[colorHex]) newThematicColors[colorHex] = [];
-                    newThematicColors[colorHex].push(...dbIds);
+            // Support direct { hexColor: [dbId, ...] } format (used by ClashInspector)
+            const firstVal = Object.values(aggregation)[0];
+            const isDirectMap = Array.isArray(firstVal);
 
-                    const vec4 = hexToVector4(colorHex);
-                    if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
-                }
-            });
+            if (isDirectMap) {
+                // Direct format: aggregation IS the color map { hex: [dbIds] }
+                Object.entries(aggregation).forEach(([colorHex, dbIds]) => {
+                    if (colorHex && dbIds?.length) {
+                        newThematicColors[colorHex] = dbIds;
+                        const vec4 = hexToVector4(colorHex);
+                        if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
+                    }
+                });
+            } else {
+                // Standard format: aggregation = { label: { dbIds: [] } }, colorMap = { label: hex }
+                Object.keys(aggregation).forEach((label, idx) => {
+                    const dbIds = aggregation[label].dbIds || aggregation[label];
+                    const colorHex = Array.isArray(colorMap) ? colorMap[idx] : colorMap[label];
+                    if (colorHex && dbIds) {
+                        if (!newThematicColors[colorHex]) newThematicColors[colorHex] = [];
+                        newThematicColors[colorHex].push(...dbIds);
+                        const vec4 = hexToVector4(colorHex);
+                        if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
+                    }
+                });
+            }
+
             setCurrentThematicColors(newThematicColors);
         } catch (err) {
             console.error("Error changing thematic colors:", err);
@@ -623,45 +640,7 @@ const DashboardView = () => {
                         ))}
                     </GridLayout>
                 </div>
-                {/* Floating AI Chat */}
-                <AnimatePresence>
-                    {isAIChatOpen ? (
-                        <AIChatBot
-                            isOpen={isAIChatOpen}
-                            onClose={() => setIsAIChatOpen(false)}
-                            viewer={viewer}
-                            onDataClick={(ids) => setCurrentSelection(ids)}
-                        />
-                    ) : (
-                        <motion.button
-                            initial={{ scale: 0, opacity: 0 }}
-                            animate={{ scale: 1, opacity: 1 }}
-                            whileHover={{ scale: 1.1 }}
-                            whileTap={{ scale: 0.9 }}
-                            onClick={() => setIsAIChatOpen(true)}
-                            style={{
-                                position: 'fixed',
-                                bottom: '24px',
-                                right: '24px',
-                                width: '48px',
-                                height: '48px',
-                                borderRadius: '24px',
-                                background: 'var(--color-primary)',
-                                color: theme === 'light' ? '#fff' : '#000',
-                                border: 'none',
-                                boxShadow: `0 8px 32px ${accentRgba}`,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                zIndex: 9999,
-                                cursor: 'pointer'
-                            }}
-                            title="AI Assistant"
-                        >
-                            <MessageSquare className="w-5 h-5" />
-                        </motion.button>
-                    )}
-                </AnimatePresence>
+
             </motion.div>
         </ErrorBoundary>
     );

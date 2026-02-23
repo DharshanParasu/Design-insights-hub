@@ -2,6 +2,7 @@ import { useState, useEffect, Component } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 // import { AnimatePresence } from 'framer-motion';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
+import { BuilderProvider, useBuilder } from './context/BuilderContext';
 import Header from './components/common/Header';
 import Sidebar from './components/common/Sidebar';
 import OverviewPage from './components/overview/OverviewPage';
@@ -9,8 +10,8 @@ import ProjectsPage from './components/projects/ProjectsPage';
 import DashboardBuilder from './components/dashboard/DashboardBuilder';
 import DashboardView from './components/dashboard/DashboardView';
 import apsService from './services/apsService';
-import ApsConfigModal from './components/common/ApsConfigModal';
-import { Zap, LogIn, AlertCircle, Settings } from 'lucide-react';
+
+import { Zap, LogIn, AlertCircle } from 'lucide-react';
 
 class GlobalErrorBoundary extends Component {
   constructor(props) {
@@ -57,7 +58,7 @@ function LoginLogo() {
   );
 }
 
-function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isExpired, handleClearToken, setIsConfigOpen }) {
+function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isExpired, handleClearToken }) {
   const { theme } = useTheme();
 
   // Light mode → indigo, dark mode → lime/cyan
@@ -153,14 +154,6 @@ function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isE
               className="flex-1 bg-[var(--color-bg-highlight)] border border-[var(--color-border)] rounded-xl px-4 py-3 text-[var(--color-text-base)] placeholder-[var(--color-text-subdued)] focus:outline-none focus:border-[var(--color-text-base)] transition-all"
             />
             <button
-              type="button"
-              onClick={() => setIsConfigOpen(true)}
-              className="px-4 py-3 rounded-xl bg-[var(--color-bg-highlight)] hover:bg-[var(--color-bg-press)] border border-[var(--color-border)] text-[var(--color-text-muted)] transition-colors"
-              title="Configure APS Credentials"
-            >
-              <Settings className="w-5 h-5" />
-            </button>
-            <button
               type="submit"
               className="px-6 py-3 rounded-xl font-medium transition-all hover:scale-105 active:scale-95"
               style={accent.goBg
@@ -192,32 +185,58 @@ function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isE
 }
 
 
+// Sidebar wrapper that uses builder context
+function SidebarWithBuilder({ user, isCollapsed, toggleCollapse }) {
+  const builder = useBuilder();
+
+  return (
+    <Sidebar
+      user={user}
+      isCollapsed={isCollapsed}
+      toggleCollapse={toggleCollapse}
+      builderPages={builder.pages}
+      onSave={builder.callbacks.onSave}
+      onPreview={builder.callbacks.onPreview}
+      onPublish={builder.callbacks.onPublish}
+      // New Builder Props
+      activeTab={builder.activeTab}
+      onTabSelect={builder.setBuilderActiveTab}
+      onAddComponent={builder.callbacks.onAddComponent}
+      onOpenSources={builder.callbacks.onOpenSources}
+      onOpenSettings={builder.callbacks.onOpenSettings}
+      componentTypes={builder.callbacks.componentTypes}
+      onExit={builder.callbacks.onExit}
+    />
+  );
+}
+
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [directToken, setDirectToken] = useState('');
-  const [isConfigOpen, setIsConfigOpen] = useState(false);
   const [isExpired, setIsExpired] = useState(false);
 
   useEffect(() => {
     const initAuth = async () => {
       const searchParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.substring(1));
 
-      if (searchParams.has('code')) {
+      // The backend drops the token in the URL hash instead of the search query
+      if (hashParams.has('access_token')) {
         const success = await apsService.handleCallback();
         if (success) {
           setIsAuthenticated(true);
           const profile = await apsService.getUserProfile();
-          setUser(profile);
+          setUser(profile || { userName: "Design Team", emailId: "Workspace Member" });
         }
       } else if (searchParams.has('token')) {
         const success = await apsService.setDirectToken(searchParams.get('token'));
         if (success) {
           setIsAuthenticated(true);
           const profile = await apsService.getUserProfile();
-          setUser(profile);
+          setUser(profile || { userName: "Design Team", emailId: "Workspace Member" });
           window.history.replaceState(null, null, '/');
         }
       } else {
@@ -258,7 +277,7 @@ function App() {
       setIsAuthenticated(true);
       setIsExpired(false);
       const profile = await apsService.getUserProfile();
-      setUser(profile);
+      setUser(profile || { userName: "Design Team", emailId: "Workspace Member" });
     }
     setIsLoading(false);
   };
@@ -278,58 +297,57 @@ function App() {
   return (
     <GlobalErrorBoundary>
       <ThemeProvider>
-        <Router>
-          <div className="flex min-h-screen bg-[var(--color-bg-base)] text-[var(--color-text-base)] transition-colors duration-200">
-            {isAuthenticated && (
-              <Sidebar
-                user={user}
-                isCollapsed={sidebarCollapsed}
-                toggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
-                onConfigure={() => setIsConfigOpen(true)}
-              />
-            )}
+        <BuilderProvider>
+          <Router>
+            <div className="flex min-h-screen bg-[var(--color-bg-base)] text-[var(--color-text-base)] transition-colors duration-200">
+              {isAuthenticated && (
+                <SidebarWithBuilder
+                  user={user}
+                  isCollapsed={sidebarCollapsed}
+                  toggleCollapse={() => setSidebarCollapsed(!sidebarCollapsed)}
+                />
+              )}
 
-            <div className={`flex-1 flex flex-col transition-all duration-300 ease-in-out ${isAuthenticated ? (sidebarCollapsed ? 'ml-16' : 'ml-64') : ''}`}>
-              <Header
-                user={user}
-                isAuthenticated={isAuthenticated}
-                onLogin={() => apsService.login()}
-                onLogout={() => apsService.logout()}
-                onConfigure={() => setIsConfigOpen(true)}
-              />
+              <div className={`flex-1 flex flex-col transition-all duration-300 ease-in-out ${isAuthenticated ? (sidebarCollapsed ? 'ml-16' : 'ml-60') : ''}`}>
+                <Header
+                  user={user}
+                  isAuthenticated={isAuthenticated}
+                  onLogin={() => apsService.login()}
+                  onLogout={() => apsService.logout()}
+                />
 
-              <ApsConfigModal isOpen={isConfigOpen} onClose={() => setIsConfigOpen(false)} />
 
-              <main className="flex-1 overflow-auto bg-[var(--color-bg-base)] relative">
-                {!isAuthenticated ? (
-                  <LoginScreen
-                    directToken={directToken}
-                    setDirectToken={setDirectToken}
-                    handleDirectTokenSubmit={handleDirectTokenSubmit}
-                    isExpired={isExpired}
-                    handleClearToken={handleClearToken}
-                    setIsConfigOpen={setIsConfigOpen}
-                  />
-                ) : (
-                  <Routes>
-                    <Route path="/" element={<Navigate to="/projects" replace />} />
-                    <Route path="/projects" element={<ProjectsPage />} />
-                    <Route path="/project/:projectId" element={<OverviewPage />} />
-                    <Route path="/project/:projectId/dashboard/new" element={<DashboardBuilder />} />
-                    <Route path="/project/:projectId/dashboard/edit/:id" element={<DashboardBuilder />} />
-                    <Route path="/project/:projectId/dashboard/view/:id" element={<DashboardView />} />
 
-                    {/* Legacy Routes */}
-                    <Route path="/overview" element={<Navigate to="/projects" replace />} />
-                    <Route path="/dashboard/new" element={<DashboardBuilder />} />
-                    <Route path="/dashboard/edit/:id" element={<DashboardBuilder />} />
-                    <Route path="/dashboard/view/:id" element={<DashboardView />} />
-                  </Routes>
-                )}
-              </main>
+                <main className="flex-1 overflow-auto bg-[var(--color-bg-base)] relative">
+                  {!isAuthenticated ? (
+                    <LoginScreen
+                      directToken={directToken}
+                      setDirectToken={setDirectToken}
+                      handleDirectTokenSubmit={handleDirectTokenSubmit}
+                      isExpired={isExpired}
+                      handleClearToken={handleClearToken}
+                    />
+                  ) : (
+                    <Routes>
+                      <Route path="/" element={<Navigate to="/projects" replace />} />
+                      <Route path="/projects" element={<ProjectsPage />} />
+                      <Route path="/project/:projectId" element={<OverviewPage />} />
+                      <Route path="/project/:projectId/dashboard/new" element={<DashboardBuilder />} />
+                      <Route path="/project/:projectId/dashboard/edit/:id" element={<DashboardBuilder />} />
+                      <Route path="/project/:projectId/dashboard/view/:id" element={<DashboardView />} />
+
+                      {/* Legacy Routes */}
+                      <Route path="/overview" element={<Navigate to="/projects" replace />} />
+                      <Route path="/dashboard/new" element={<DashboardBuilder />} />
+                      <Route path="/dashboard/edit/:id" element={<DashboardBuilder />} />
+                      <Route path="/dashboard/view/:id" element={<DashboardView />} />
+                    </Routes>
+                  )}
+                </main>
+              </div>
             </div>
-          </div>
-        </Router>
+          </Router>
+        </BuilderProvider>
       </ThemeProvider>
     </GlobalErrorBoundary >
   );

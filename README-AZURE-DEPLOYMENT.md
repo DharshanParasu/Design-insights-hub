@@ -34,9 +34,9 @@ This guide explains how to deploy the **Design Insights Hub** to Azure in 5 simp
 ### Step 3: Configure Environment Variables
 1. Back in the Azure Portal for your Web App, go to **Settings** -> **Configuration**.
 2. Click **"+ New application setting"** for each of the following (copy from your local `.env` file):
-   - `VITE_APS_CLIENT_ID`
-   - `VITE_APS_CALLBACK_URL` (Set this to `https://<your-app-name>.azurewebsites.net/api/aps/callback/oauth`)
-   - `VITE_APS_BASE_URL`
+   - `APS_CLIENT_ID`
+   - `APS_CLIENT_SECRET` (Required: Now securely held by the Node.js backend)
+   - `APS_REDIRECT_URL` (Set this to `https://<your-app-name>.azurewebsites.net/api/auth/callback`)
    - *Add any other variables your app requires.*
 3. Click **Save** (at the top) and confirm.
 
@@ -44,7 +44,7 @@ This guide explains how to deploy the **Design Insights Hub** to Azure in 5 simp
 1. Log in to the [Autodesk APS Portal](https://aps.autodesk.com/myapps).
 2. Select your application.
 3. Update the **Callback URL** to match the deployment:
-   `https://<your-app-name>.azurewebsites.net/api/aps/callback/oauth`
+   `https://<your-app-name>.azurewebsites.net/api/auth/callback`
 4. Click **Save**.
 
 ### Step 5: Verify
@@ -54,4 +54,4 @@ Open your browser and navigate to `https://<your-app-name>.azurewebsites.net`. Y
 
 ## 🛠️ Troubleshooting
 - **404 on Refresh**: Ensure the `web.config` file is present in the `wwwroot` folder.
-- **Login Issues**: Double-check that the `VITE_APS_CALLBACK_URL` in Azure matches exactly what you entered in the Autodesk APS Portal.
+- **Login Issues**: Double-check that the `APS_REDIRECT_URL` in Azure matches exactly what you entered in the Autodesk APS Portal.

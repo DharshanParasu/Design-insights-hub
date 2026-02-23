@@ -1,0 +1,7 @@
+<svg width="200" height="200" viewBox="0 0 200 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background -->
+  <rect width="200" height="200" rx="44" fill="#6366F1"/>
+
+  <!-- Lightning Bolt -->
+  <path d="M110 25L55 105H95L85 175L145 95H105L110 25Z" fill="white" stroke="white" stroke-width="6" stroke-linejoin="round"/>
+</svg>

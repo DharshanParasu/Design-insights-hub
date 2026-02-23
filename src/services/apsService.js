@@ -8,16 +8,49 @@ class APSService {
         this.tokenExpiry = expiry ? parseInt(expiry) : null;
     }
 
-    // --- 3-Legged OAuth Methods ---
+    // --- Backend OAuth Methods ---
 
     login() {
-        // Save current path for redirect after login
-        const currentPath = window.location.pathname + window.location.search;
-        localStorage.setItem('aps_redirect_path', currentPath);
+        // Save current path so the backend knows where to return the user
+        // We use absolute URL to ensure we return to the correct port (e.g. 3000 instead of 8080 locally)
+        const currentUrl = window.location.origin + window.location.pathname + window.location.search;
+        sessionStorage.setItem('aps_redirect_path', currentUrl);
 
-        const { clientId, callbackUrl, scopes } = apsConfig;
-        const url = `https://developer.api.autodesk.com/authentication/v2/authorize?response_type=code&client_id=${clientId}&redirect_uri=${encodeURIComponent(callbackUrl)}&scope=${encodeURIComponent(scopes.join(' '))}`;
-        window.location.assign(url);
+        // Redirect to our own secure backend
+        // In local development, Vite proxies /api to localhost:8080
+        // In Azure production, they run on the same origin
+        window.location.assign(`/api/auth/login?returnTo=${encodeURIComponent(currentUrl)}`);
+    }
+
+    async handleCallback() {
+        // The backend redirects back to us with the token in the URL hash
+        // Example: http://localhost:3000/#access_token=abcd&expires_in=3599
+        const hash = window.location.hash.substring(1);
+        const params = new URLSearchParams(hash);
+
+        const accessToken = params.get('access_token');
+        const expiresIn = params.get('expires_in');
+
+        if (accessToken) {
+            this.accessToken = accessToken;
+            // Subtract 60 seconds from expiry for safety margin
+            this.tokenExpiry = Date.now() + (parseInt(expiresIn) * 1000) - 60000;
+
+            localStorage.setItem('aps_access_token', this.accessToken);
+            localStorage.setItem('aps_token_expiry', this.tokenExpiry.toString());
+
+            // Clear the hash from the URL without reloading the page
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
+            return true;
+        }
+
+        // Also check if there's an error in the query string
+        const queryParams = new URLSearchParams(window.location.search);
+        if (queryParams.has('error')) {
+            console.error('OAuth Error from backend:', queryParams.get('error'));
+        }
+
+        return false;
     }
 
     async setDirectToken(token) {
@@ -33,55 +66,7 @@ class APSService {
         return false;
     }
 
-    async handleCallback() {
-        const query = window.location.search.substring(1);
-        const params = new URLSearchParams(query);
-        const code = params.get('code');
-
-        if (code) {
-            const { clientId, clientSecret, callbackUrl } = apsConfig;
-
-            try {
-                const response = await fetch('https://developer.api.autodesk.com/authentication/v2/token', {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'Accept': 'application/json'
-                    },
-                    body: new URLSearchParams({
-                        'grant_type': 'authorization_code',
-                        'code': code,
-                        'client_id': clientId,
-                        'client_secret': clientSecret,
-                        'redirect_uri': callbackUrl
-                    })
-                });
-
-                if (!response.ok) {
-                    const error = await response.json();
-                    console.error('Failed to exchange code for token:', error);
-                    return false;
-                }
-
-                const data = await response.json();
-                this.accessToken = data.access_token;
-                this.tokenExpiry = Date.now() + (data.expires_in * 1000) - 60000;
-
-                localStorage.setItem('aps_access_token', this.accessToken);
-                localStorage.setItem('aps_token_expiry', this.tokenExpiry.toString());
-
-                // Restore original path if exists, otherwise go to root
-                const redirectPath = localStorage.getItem('aps_redirect_path') || '/';
-                localStorage.removeItem('aps_redirect_path');
-                window.location.href = redirectPath;
-                return true;
-            } catch (error) {
-                console.error('Error during token exchange:', error);
-                return false;
-            }
-        }
-        return false;
-    }
+    // handleCallback logic replaced by the single function above
 
     async getUserProfile() {
         const token = await this.getAccessToken();
@@ -139,7 +124,8 @@ class APSService {
     logout() {
         // Clear all authentication data
         this.clearToken();
-        localStorage.removeItem('aps_redirect_path');
+        sessionStorage.removeItem('aps_redirect_path');
+        sessionStorage.removeItem('aps_code_verifier');
 
         // Redirect to home page
         window.location.href = '/';

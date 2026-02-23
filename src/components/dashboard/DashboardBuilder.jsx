@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, Component } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import GridLayout from 'react-grid-layout';
@@ -11,18 +12,20 @@ import LineChart from '../charts/LineChart';
 import KPICard from '../charts/KPICard';
 import DataTable from '../charts/DataTable';
 import APSViewer from '../viewer/APSViewer';
-import AIChatBot from '../ai/AIChatBot';
+
 import FileExplorer from '../viewer/FileExplorer';
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
 import ModelChecker from '../charts/ModelChecker';
+import ClashInspector from '../charts/ClashInspector';
 import analyticsService from '../../services/analyticsService';
 import exportUtils from '../../utils/exportUtils';
 import * as XLSX from 'xlsx';
 import apsService from '../../services/apsService';
-import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, MessageSquare, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck } from 'lucide-react';
+import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save } from 'lucide-react';
 import DataSourcesPanel from './DataSourcesPanel';
 import { useTheme } from '../../context/ThemeContext';
+import { useBuilder } from '../../context/BuilderContext';
 
 const componentTypes = [
     { type: 'viewer', icon: Box, label: '3D Viewer', component: APSViewer, defaultSize: { w: 6, h: 4 } },
@@ -40,7 +43,8 @@ const componentTypes = [
             playbackSpeed: 1
         }
     },
-    { type: 'checker', icon: ShieldCheck, label: 'Model Health', component: ModelChecker, defaultSize: { w: 4, h: 6 } }
+    { type: 'checker', icon: ShieldCheck, label: 'Model Health', component: ModelChecker, defaultSize: { w: 4, h: 6 } },
+    // { type: 'clashes', icon: ShieldAlert, label: 'Clash Inspector', component: ClashInspector, defaultSize: { w: 6, h: 6 } },
 ];
 
 class ErrorBoundary extends Component {
@@ -76,6 +80,7 @@ const DashboardBuilder = () => {
     const navigate = useNavigate();
     const { projectId, id } = useParams();
     const { theme } = useTheme();
+    const { setBuilderPages, setActivePageId: setBuilderActivePageId, setBuilderCallbacks, resetBuilder } = useBuilder();
 
     // Theme-aware accent colors (lime in dark, indigo in light)
     const accentColor = theme === 'light' ? '#6366f1' : '#a3e635';
@@ -92,19 +97,25 @@ const DashboardBuilder = () => {
     const [renamingPageId, setRenamingPageId] = useState(null);
     const [renamingPageName, setRenamingPageName] = useState('');
 
-    // Derived: current page's components and layout
-    const activePage = pages.find(p => p.id === activePageId) || pages[0];
+    const [isDirty, setIsDirty] = useState(false);
+    const [showExitConfirm, setShowExitConfirm] = useState(false);
+
+    // Derived: current page's components and layout (with null safety)
+    const safePages = pages || [];
+    const activePage = safePages.find(p => p.id === activePageId) || safePages[0];
     const components = activePage?.components || [];
     const layout = activePage?.layout || [];
 
     // Helpers to set components/layout on the ACTIVE page
     const setComponents = (newComps) => {
-        setPages(prev => prev.map(p =>
+        setIsDirty(true);
+        setPages(prev => (prev || []).map(p =>
             p.id === activePageId ? { ...p, components: typeof newComps === 'function' ? newComps(p.components) : newComps } : p
         ));
     };
     const setLayout = (newLayout) => {
-        setPages(prev => prev.map(p =>
+        setIsDirty(true);
+        setPages(prev => (prev || []).map(p =>
             p.id === activePageId ? { ...p, layout: typeof newLayout === 'function' ? newLayout(p.layout) : newLayout } : p
         ));
     };
@@ -115,12 +126,11 @@ const DashboardBuilder = () => {
 
     // Unified Sync State
     const [globalSync, setGlobalSync] = useState(false);
-    const [paletteCollapsed, setPaletteCollapsed] = useState(false);
     const [settingsCollapsed, setSettingsCollapsed] = useState(false);
     const [isAIChatOpen, setIsAIChatOpen] = useState(false);
+    const [showSourcesModal, setShowSourcesModal] = useState(false);
 
     // Panel Resizing State (Simplified for docked panels)
-    const [paletteWidth, setPaletteWidth] = useState(280);
     const [settingsWidth, setSettingsWidth] = useState(320);
 
 
@@ -138,11 +148,11 @@ const DashboardBuilder = () => {
     const [isRefreshing, setIsRefreshing] = useState(false);
     const [timelineDate, setTimelineDate] = useState(null);
 
-    const paletteRef = useRef(null);
     const settingsRef = useRef(null);
     const containerRef = useRef(null);
 
     const [isFullScreen, setIsFullScreen] = useState(false);
+    const [isEditingTitle, setIsEditingTitle] = useState(false);
 
     // Revit Bridge Sync State
     const [currentThematicColors, setCurrentThematicColors] = useState({});
@@ -226,11 +236,10 @@ const DashboardBuilder = () => {
         const handleMouseMove = (e) => {
             if (!resizingRef.current) return;
 
-            if (resizingRef.current === 'palette') {
-                setPaletteWidth(prev => Math.max(200, Math.min(600, prev + e.movementX)));
-            } else if (resizingRef.current === 'settings') {
+            if (resizingRef.current === 'settings') {
                 // Dragging left (negative movementX) should increase width for right sidebar
-                setSettingsWidth(prev => Math.max(250, Math.min(800, prev - e.movementX)));
+                const width = Math.max(260, Math.min(600, window.innerWidth - e.clientX));
+                setSettingsWidth(width);
             }
         };
 
@@ -288,7 +297,7 @@ const DashboardBuilder = () => {
 
         resizeObserver.observe(canvasRef.current);
         return () => resizeObserver.disconnect();
-    }, [paletteCollapsed, settingsCollapsed]); // Re-observe if layout changes significantly (optional but safe)
+    }, [settingsCollapsed]); // Re-observe if layout changes significantly (optional but safe)
 
     const removeComponent = (componentId) => {
         setComponents(components.filter(c => c.id !== componentId));
@@ -304,7 +313,7 @@ const DashboardBuilder = () => {
 
         if (duplicate) {
             alert(`A dashboard named "${dashboardName}" already exists in this project. Please use a unique name.`);
-            return;
+            return null;
         }
 
         const dashboardId = id || crypto.randomUUID();
@@ -320,37 +329,130 @@ const DashboardBuilder = () => {
         };
 
         storageService.saveDashboard(dashboard);
-        navigate(projectId ? `/project/${projectId}` : '/projects');
+        setIsDirty(false);
+        return dashboardId;
     };
 
     // --- Page Management ---
     const addPage = () => {
+        const currentPages = pages || [];
         const newPage = {
             id: `page-${crypto.randomUUID()}`,
-            name: `Page ${pages.length + 1}`,
+            name: `Page ${currentPages.length + 1}`,
             components: [],
             layout: []
         };
-        setPages(prev => [...prev, newPage]);
+        setPages(prev => [...(prev || []), newPage]);
         setActivePageId(newPage.id);
     };
 
     const deletePage = (pageId) => {
-        if (pages.length <= 1) return; // Don't delete the last page
-        const newPages = pages.filter(p => p.id !== pageId);
+        const currentPages = pages || [];
+        if (currentPages.length <= 1) return; // Don't delete the last page
+        const newPages = currentPages.filter(p => p.id !== pageId);
         setPages(newPages);
         if (activePageId === pageId) {
-            setActivePageId(newPages[0].id);
+            setActivePageId(newPages[0]?.id);
         }
     };
 
     const renamePage = (pageId, newName) => {
-        setPages(prev => prev.map(p =>
+        setPages(prev => (prev || []).map(p =>
             p.id === pageId ? { ...p, name: newName } : p
         ));
         setRenamingPageId(null);
     };
 
+    // Sync pages with Builder Context for Sidebar
+    useEffect(() => {
+        setBuilderPages(pages || []);
+    }, [pages, setBuilderPages]);
+
+    useEffect(() => {
+        setBuilderActivePageId(activePageId);
+    }, [activePageId, setBuilderActivePageId]);
+
+    // Hold the latest functions and state in a ref to avoid infinite re-renders
+    // while still giving Sidebar access to the freshest closure
+    const stateRef = useRef({
+        saveDashboard,
+        isDirty,
+        id,
+        projectId,
+        navigate,
+        addPage,
+        deletePage,
+        addComponent,
+        settingsCollapsed,
+        setShowSourcesModal,
+        setShowExitConfirm
+    });
+
+    useEffect(() => {
+        stateRef.current = {
+            saveDashboard,
+            isDirty,
+            id,
+            projectId,
+            navigate,
+            addPage,
+            deletePage,
+            addComponent,
+            settingsCollapsed,
+            setShowSourcesModal,
+            setShowExitConfirm
+        };
+    });
+
+    // Set Builder Callbacks for Sidebar actions ONCE
+    useEffect(() => {
+        setBuilderCallbacks({
+            onPageSelect: setActivePageId,
+            onAddPage: () => stateRef.current.addPage(),
+            onDeletePage: (pageId) => stateRef.current.deletePage(pageId),
+            onSave: () => {
+                const state = stateRef.current;
+                const savedId = state.saveDashboard();
+                // If it's a new dashboard, update the URL to /edit/:id so further saves don't duplicate
+                if (savedId && !state.id) {
+                    state.navigate(state.projectId ? `/project/${state.projectId}/dashboard/edit/${savedId}` : `/dashboard/edit/${savedId}`, { replace: true });
+                }
+            },
+            onPreview: () => {
+                const state = stateRef.current;
+                const savedId = state.saveDashboard();
+                if (savedId) {
+                    state.navigate(state.projectId ? `/project/${state.projectId}/dashboard/view/${savedId}` : `/dashboard/view/${savedId}`);
+                }
+            },
+            onPublish: () => {
+                const state = stateRef.current;
+                const savedId = state.saveDashboard();
+                if (savedId) {
+                    state.navigate(state.projectId ? `/project/${state.projectId}` : '/projects');
+                }
+            },
+            onExit: () => {
+                const state = stateRef.current;
+                if (state.isDirty) {
+                    state.setShowExitConfirm(true);
+                } else {
+                    state.navigate(state.projectId ? `/project/${state.projectId}` : '/projects');
+                }
+            },
+            onAddComponent: (type) => stateRef.current.addComponent(type),
+            onOpenSources: () => stateRef.current.setShowSourcesModal(true),
+            onOpenSettings: () => setSettingsCollapsed(!stateRef.current.settingsCollapsed),
+            componentTypes: componentTypes.map(c => ({ type: c.type, icon: c.icon, label: c.label })),
+        });
+    }, [setActivePageId, setBuilderCallbacks, setSettingsCollapsed]);
+
+    // Cleanup builder context on unmount
+    useEffect(() => {
+        return () => {
+            resetBuilder();
+        };
+    }, [resetBuilder]);
 
     // Legacy Join Effect - Removed in favor of explicit Save action
     // useEffect(() => { ... }, [projectData.sources, viewer]);
@@ -564,7 +666,7 @@ const DashboardBuilder = () => {
                     propertiesLoading={propsLoading}
                     onDataClick={handleChartDataClick}
                     onThematicColorChange={handleThematicColorChange}
-                    scopedDbIds={globalSync && currentSelection.length > 0 ? currentSelection : null}
+                    scopedDbIds={globalSync && currentSelection?.length > 0 ? currentSelection : null}
                     globalSync={globalSync}
                     timelineDate={timelineDate}
                     projectData={projectData}
@@ -808,65 +910,107 @@ const DashboardBuilder = () => {
                         </div>
                     )}
 
+                    {/* Exit Confirmation Modal */}
+                    {showExitConfirm && (
+                        <div className="fixed inset-0 bg-black/50 z-[10000] flex items-center justify-center p-4">
+                            <div className="bg-[var(--color-bg-base)] border border-[var(--color-border)] rounded-lg shadow-xl max-w-md w-full p-6 text-[var(--color-text-base)]">
+                                <h3 className="text-xl font-bold mb-4">Unsaved Changes</h3>
+                                <p className="text-[var(--color-text-muted)] text-sm mb-6">
+                                    You have unsaved changes in your dashboard. Would you like to save before exiting?
+                                </p>
+                                <div className="flex justify-end gap-3 font-medium">
+                                    <button
+                                        onClick={() => setShowExitConfirm(false)}
+                                        className="btn btn-secondary px-4 py-2 hover:bg-[var(--color-bg-elevated)]"
+                                    >
+                                        Cancel
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            setShowExitConfirm(false);
+                                            navigate(projectId ? `/project/${projectId}` : '/projects');
+                                        }}
+                                        className="px-4 py-2 border border-red-500/50 text-red-500 hover:bg-red-500/10 rounded-md transition-colors"
+                                    >
+                                        Discard
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            saveDashboard();
+                                            setShowExitConfirm(false);
+                                            navigate(projectId ? `/project/${projectId}` : '/projects');
+                                        }}
+                                        className="btn btn-primary px-4 py-2 flex items-center gap-2"
+                                    >
+                                        <Save className="w-4 h-4" /> Save & Exit
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     <div className={`w-full h-full visible opacity-100 overflow-hidden flex flex-col`}>
-                        {/* Header Section (Info + Warnings) */}
-                        <div style={{
-                            padding: '20px 40px 10px 40px',
-                            background: 'var(--color-bg-base)',
-                            borderBottom: '1px solid var(--color-border)',
-                            zIndex: 120, // Keep header above panels if needed
-                            position: 'relative'
-                        }}>
-                            {/* Dashboard Info */}
-                            <div
-                                style={{
-                                    // background: 'var(--color-bg-surface)', // Removed
-                                    // border: '1px solid var(--color-border)', // Removed
-                                    // borderRadius: 'var(--radius-md)', // Removed
-                                    padding: '0', // Removed padding
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'flex-start',
-                                    gap: 'var(--spacing-md)'
-                                }}
-                            >
-                                <div style={{ flex: 1 }}>
-                                    <input
-                                        type="text"
-                                        value={dashboardName}
-                                        onChange={(e) => setDashboardName(e.target.value)}
-                                        placeholder="Dashboard Name"
-                                        style={{
-                                            width: '100%',
-                                            fontSize: 'var(--font-size-2xl)',
-                                            fontWeight: 'var(--font-weight-bold)',
-                                            marginBottom: 'var(--spacing-xs)',
-                                            background: 'transparent',
-                                            border: 'none',
-                                            padding: 0,
-                                            color: 'var(--color-text-base)',
-                                            outline: 'none'
-                                        }}
-                                    />
-                                    <input
-                                        type="text"
-                                        value={dashboardDescription}
-                                        onChange={(e) => setDashboardDescription(e.target.value)}
-                                        placeholder="Add a description..."
-                                        style={{
-                                            width: '100%',
-                                            background: 'transparent',
-                                            border: 'none',
-                                            padding: 0,
-                                            color: 'var(--color-text-muted)',
-                                            fontSize: 'var(--font-size-sm)',
-                                            outline: 'none'
-                                        }}
-                                    />
+                        {/* Header Section (Info + Warnings) - Rendered into Global Header via Portal */}
+                        {document.getElementById('builder-header-portal') && createPortal(
+                            <div className="flex-1 flex items-center justify-between w-full">
+                                {/* Dashboard Info */}
+                                <div className="flex-1 min-w-0 mr-4">
+                                    {!isEditingTitle ? (
+                                        <div
+                                            className="flex items-center gap-2 group cursor-pointer py-1"
+                                            onClick={() => setIsEditingTitle(true)}
+                                            title="Click to edit title and description"
+                                        >
+                                            <div className="flex flex-col min-w-0">
+                                                <h1 className="text-xl font-bold leading-tight truncate text-[var(--color-text-base)]">
+                                                    {dashboardName || 'Untitled Dashboard'}
+                                                </h1>
+                                                <span className="text-[11px] text-[var(--color-text-muted)] truncate block">
+                                                    {dashboardDescription || 'Add a description...'}
+                                                </span>
+                                            </div>
+                                            <Pencil className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-opacity text-[var(--color-text-muted)] flex-shrink-0" />
+                                        </div>
+                                    ) : (
+                                        <div className="flex flex-col gap-1 w-full max-w-sm">
+                                            <input
+                                                type="text"
+                                                autoFocus
+                                                value={dashboardName}
+                                                onChange={(e) => {
+                                                    setDashboardName(e.target.value);
+                                                    setIsDirty(true);
+                                                }}
+                                                onBlur={(e) => {
+                                                    // Only close if we didn't just click the description input
+                                                    if (!e.relatedTarget || !e.relatedTarget.classList.contains('desc-input')) {
+                                                        setIsEditingTitle(false);
+                                                    }
+                                                }}
+                                                onKeyDown={(e) => e.key === 'Enter' && setIsEditingTitle(false)}
+                                                className="w-full text-xl font-bold bg-[var(--color-bg-elevated)] border border-[var(--color-primary)] rounded px-2 py-0.5 text-[var(--color-text-base)] outline-none"
+                                            />
+                                            <input
+                                                type="text"
+                                                value={dashboardDescription}
+                                                onChange={(e) => {
+                                                    setDashboardDescription(e.target.value);
+                                                    setIsDirty(true);
+                                                }}
+                                                onBlur={(e) => {
+                                                    if (!e.relatedTarget || e.relatedTarget.tagName !== 'INPUT') {
+                                                        setIsEditingTitle(false);
+                                                    }
+                                                }}
+                                                onKeyDown={(e) => e.key === 'Enter' && setIsEditingTitle(false)}
+                                                className="desc-input w-full bg-[var(--color-bg-elevated)] border border-transparent hover:border-[var(--color-border)] focus:border-[var(--color-primary)] rounded px-2 py-0.5 text-[11px] text-[var(--color-text-muted)] focus:text-[var(--color-text-base)] outline-none"
+                                            />
+                                        </div>
+                                    )}
                                 </div>
 
                                 {/* Header Right Actions */}
-                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                                     {/* Clear Filters Button */}
                                     <button
                                         onClick={() => {
@@ -877,212 +1021,95 @@ const DashboardBuilder = () => {
                                                 viewer.showAll();
                                             }
                                         }}
-                                        className="btn btn-secondary"
-                                        style={{
-                                            padding: '6px 12px',
-                                            background: currentSelection.length > 0 ? 'rgba(239, 68, 68, 0.1)' : 'transparent',
-                                            borderColor: currentSelection.length > 0 ? 'rgba(239, 68, 68, 0.3)' : 'var(--color-border)',
-                                            color: currentSelection.length > 0 ? '#ef4444' : 'var(--color-text-muted)',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '6px',
-                                            fontSize: '11px',
-                                            fontWeight: '600',
-                                            transition: 'all 0.2s'
-                                        }}
+                                        className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--color-border)] hover:bg-[var(--color-bg-elevated)] transition-colors text-[var(--color-text-base)] text-[12px] font-semibold"
                                         title="Clear all filters and selections"
                                     >
-                                        <X className="w-3 h-3" />
+                                        <X className="w-3.5 h-3.5" />
                                         CLEAR
                                     </button>
 
                                     {/* Interaction Sync Toggle */}
                                     <label
-                                        className={`flex items-center gap-2 px-3 py-1.5 rounded-full border cursor-pointer select-none transition-all ${globalSync ? 'bg-[var(--color-primary)] border-[var(--color-primary)] text-white shadow-md' : 'bg-[var(--color-bg-base)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:bg-[var(--color-bg-elevated)]'}`}
+                                        className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--color-border)] cursor-pointer select-none transition-colors hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-base)] text-[12px] font-semibold"
                                         title="Sync selection across all charts"
                                     >
-                                        <div className="relative flex items-center justify-center">
-                                            <input
-                                                type="checkbox"
-                                                checked={globalSync}
-                                                onChange={(e) => {
-                                                    setGlobalSync(e.target.checked);
-                                                    if (!e.target.checked) setCurrentSelection([]); // Clear selection when turning off
-                                                }}
-                                                className="peer appearance-none w-4 h-4 rounded border border-current bg-transparent checked:bg-white checked:border-white transition-all cursor-pointer"
-                                            />
-                                            <svg
-                                                className="absolute w-3 h-3 text-[var(--color-primary)] opacity-0 peer-checked:opacity-100 transition-opacity pointer-events-none"
-                                                viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"
-                                            >
-                                                <polyline points="20 6 9 17 4 12" />
-                                            </svg>
-                                        </div>
-                                        <span className="text-xs font-bold tracking-wide">SYNC</span>
-                                    </label>
-                                    <div style={{ display: 'flex', gap: 'var(--spacing-md)', flexShrink: 0 }}>
-                                        <button
-                                            onClick={toggleFullScreen}
-                                            className="btn btn-secondary"
-                                            style={{ minWidth: '40px', padding: '0 10px' }}
-                                            title={isFullScreen ? "Exit Full Screen" : "Full Screen"}
-                                        >
-                                            {isFullScreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
-                                        </button>
-                                        <button
-                                            onClick={saveDashboard}
-                                            className="btn btn-primary"
-                                        >
-                                            {id ? 'UPDATE DASHBOARD' : 'CREATE DASHBOARD'}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-
-                            {/* Unmapped Sources Warning */}
-                            {
-                                projectData.sources && Object.values(projectData.sources).some(s => !s.mapping?.modelKey || !s.mapping?.fileKey) && (
-                                    <div style={{
-                                        margin: '10px 0 0 0',
-                                        padding: '10px 16px',
-                                        background: 'rgba(245, 158, 11, 0.1)',
-                                        border: '1px solid rgba(245, 158, 11, 0.3)',
-                                        borderRadius: '4px',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'space-between'
-                                    }}>
-                                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <span style={{ fontSize: '16px' }}>⚠️</span>
-                                            <span style={{ fontSize: '12px', color: '#fbbf24' }}>
-                                                Some data sources are not mapped to the 3D model. Charts may not display data correctly.
-                                            </span>
-                                        </div>
-                                        <div style={{ fontSize: '11px', color: '#fbbf24', opacity: 0.8 }}>
-                                            Open "Manage Sources" to configure columns.
-                                        </div>
-                                    </div>
-                                )
-                            }
-                        </div>
-
-                        {/* Main Content Area (Panels + Canvas) */}
-                        <div className="flex-1 relative flex overflow-hidden">
-                            {/* 1. Left Sidebar (Palette) */}
-                            <div
-                                style={{
-                                    width: paletteCollapsed ? '0px' : `${paletteWidth}px`,
-                                    transition: 'all 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                                    borderRight: paletteCollapsed ? 'none' : '1px solid var(--color-border)',
-                                    background: 'var(--color-bg-base)',
-                                    display: 'flex',
-                                    position: 'absolute',
-                                    left: 0,
-                                    top: 0,
-                                    bottom: 0,
-                                    zIndex: 110,
-                                    boxShadow: paletteCollapsed ? 'none' : '4px 0 16px rgba(0,0,0,0.2)',
-                                    overflow: 'visible'
-                                }}
-                            >
-                                <div style={{ flex: 1, overflow: 'hidden', opacity: paletteCollapsed ? 0 : 1, transition: 'opacity 0.2s' }}>
-                                    <div style={{ padding: '0px', display: 'flex', flexDirection: 'column', height: '100%' }}>
-                                        <DataSourcesPanel
-                                            projectData={projectData}
-                                            onUpdateProjectData={(newData) => {
-                                                console.log('[Builder] Updating project data from panel', newData);
-                                                setProjectData(newData);
+                                        <input
+                                            type="checkbox"
+                                            checked={globalSync}
+                                            onChange={() => {
+                                                setGlobalSync(!globalSync);
+                                                if (globalSync) setCurrentSelection([]);
                                             }}
-                                            viewer={viewer}
-                                            onPropertiesLoaded={setAvailableProperties}
-                                            hasViewerComponent={components.some(c => c.type === 'viewer')}
-                                            onRefreshAll={handleSaveData}
-                                            isRefreshing={isRefreshing}
-                                            availableProperties={availableProperties}
-                                            isCollapsed={false}
-                                            masterData={masterData}
-                                            modelLoaded={modelLoaded} // Pass model status for auto-scanning
+                                            className="w-3.5 h-3.5 cursor-pointer rounded-sm border-[var(--color-border)] text-indigo-600 focus:ring-0"
+                                            style={{ accentColor: accentColor }}
                                         />
+                                        <span>SYNC</span>
+                                    </label>
 
-                                        <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                                            <h3 className="text-sm font-semibold text-[var(--color-text-base)] uppercase tracking-widest mb-0">
-                                                Components
-                                            </h3>
+                                    <div className="w-px h-6 bg-[var(--color-border)] mx-1" />
 
-                                            <div className="flex flex-col gap-2 flex-1 overflow-y-auto pr-1">
-                                                <div className="flex flex-col gap-2">
-                                                    {componentTypes.map((compType) => {
-                                                        const Icon = compType.icon;
-                                                        return (
-                                                            <button
-                                                                key={compType.type}
-                                                                onClick={() => addComponent(compType.type)}
-                                                                className="rounded-lg cursor-pointer flex items-center gap-3 text-sm font-medium transition-all justify-start p-3 border border-transparent hover:border-[var(--color-border)] bg-[var(--color-bg-elevated)] hover:bg-[var(--color-hover)] text-[var(--color-text-muted)] hover:text-[var(--color-text-base)]"
-                                                            >
-                                                                <Icon className="w-5 h-5" />
-                                                                <span>{compType.label}</span>
-                                                            </button>
-                                                        );
-                                                    })}
-                                                </div>
+                                    {/* Full Screen Button */}
+                                    <button
+                                        onClick={toggleFullScreen}
+                                        className="p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-[var(--color-bg-elevated)] transition-colors"
+                                        title={isFullScreen ? "Exit Full Screen" : "Full Screen"}
+                                    >
+                                        {isFullScreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                                    </button>
+                                </div>
+                            </div>,
+                            document.getElementById('builder-header-portal')
+                        )}
 
-                                                <div className="mt-auto p-3 bg-[var(--color-bg-elevated)] rounded-lg text-xs text-[var(--color-text-muted)] leading-relaxed border border-[var(--color-border)]">
-                                                    💡 Click to add • Drag to move • Resize from corners
-                                                </div>
-                                            </div>
-                                        </div>
+                        {/* Unmapped Sources Warning */}
+                        {
+                            projectData.sources && Object.values(projectData.sources).some(s => !s.mapping?.modelKey || !s.mapping?.fileKey) && (
+                                <div style={{
+                                    margin: '0',
+                                    padding: '8px 16px',
+                                    background: 'rgba(245, 158, 11, 0.1)',
+                                    borderBottom: '1px solid rgba(245, 158, 11, 0.3)',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                        <span style={{ fontSize: '16px' }}>⚠️</span>
+                                        <span style={{ fontSize: '12px', color: '#fbbf24' }}>
+                                            Some data sources are not mapped to the 3D model. Charts may not display data correctly.
+                                        </span>
+                                    </div>
+                                    <div style={{ fontSize: '11px', color: '#fbbf24', opacity: 0.8 }}>
+                                        Open "Manage Sources" to configure columns.
                                     </div>
                                 </div>
+                            )
+                        }
 
-                                {/* Resize Handle (Left) */}
-                                {!paletteCollapsed && (
-                                    <div
-                                        onMouseDown={(e) => {
-                                            e.preventDefault();
-                                            resizingRef.current = 'palette';
-                                            document.body.style.cursor = 'ew-resize';
-                                        }}
-                                        style={{
-                                            position: 'absolute',
-                                            right: '0',
-                                            top: 0,
-                                            bottom: 0,
-                                            width: '4px',
-                                            cursor: 'ew-resize',
-                                            zIndex: 102,
-                                            transition: 'background 0.2s',
-                                            background: 'transparent'
-                                        }}
-                                        className="hover:bg-[var(--color-primary)] opacity-30"
-                                    />
-                                )}
-
-                                {/* Collapse Toggle Arrow (Left) */}
-                                <button
-                                    onClick={() => setPaletteCollapsed(!paletteCollapsed)}
-                                    style={{
-                                        position: 'absolute',
-                                        right: paletteCollapsed ? '-12px' : '-12px',
-                                        left: paletteCollapsed ? '0px' : 'auto',
-                                        top: '50%',
-                                        transform: 'translateY(-50%)',
-                                        width: '24px',
-                                        height: '24px',
-                                        borderRadius: '50%',
-                                        background: 'var(--color-bg-base)',
-                                        border: '1px solid var(--color-border)',
-                                        color: 'var(--color-text-base)',
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        justifyContent: 'center',
-                                        cursor: 'pointer',
-                                        zIndex: 103,
-                                        boxShadow: '0 2px 8px rgba(0,0,0,0.2)'
+                        <div className="flex-1 relative flex overflow-hidden">
+                            {/* Manage Sources Modal Trigger (Hidden UI, Portal handled via DataSourcesPanel) */}
+                            {showSourcesModal && (
+                                <DataSourcesPanel
+                                    projectData={projectData}
+                                    onUpdateProjectData={(newData) => {
+                                        console.log('[Builder] Updating project data from panel', newData);
+                                        setProjectData(newData);
                                     }}
-                                >
-                                    {paletteCollapsed ? <ChevronRight size={14} /> : <ChevronLeft size={14} />}
-                                </button>
-                            </div>
+                                    viewer={viewer}
+                                    onPropertiesLoaded={setAvailableProperties}
+                                    hasViewerComponent={components.some(c => c.type === 'viewer')}
+                                    onRefreshAll={handleSaveData}
+                                    isRefreshing={isRefreshing}
+                                    availableProperties={availableProperties}
+                                    isCollapsed={false}
+                                    masterData={masterData}
+                                    modelLoaded={modelLoaded}
+                                    forceOpen={true}
+                                    onClose={() => setShowSourcesModal(false)}
+                                />
+                            )}
+
+                            {/* Middle Content (Canvas) */}
 
                             {/* Middle Content (Canvas) */}
                             <div style={{
@@ -1114,7 +1141,7 @@ const DashboardBuilder = () => {
                                         <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--color-text-muted)' }}>
                                             <div style={{ fontSize: '48px', marginBottom: '16px' }}>📊</div>
                                             <h3 className="text-xl font-bold mb-2">Start Building Your Dashboard</h3>
-                                            <p>Add components from the palette • Drag to arrange • Resize as needed</p>
+                                            <p>Add components from the sidebar • Drag to arrange • Resize as needed</p>
                                         </div>
                                     ) : (
                                         <GridLayout
@@ -1193,7 +1220,7 @@ const DashboardBuilder = () => {
                                     flexShrink: 0,
                                     overflow: 'hidden'
                                 }}>
-                                    {pages.map((page) => (
+                                    {(pages || []).map((page) => (
                                         <div
                                             key={page.id}
                                             onClick={() => setActivePageId(page.id)}
@@ -1243,7 +1270,7 @@ const DashboardBuilder = () => {
                                             ) : (
                                                 <span>{page.name}</span>
                                             )}
-                                            {pages.length > 1 && activePageId === page.id && renamingPageId !== page.id && (
+                                            {(pages || []).length > 1 && activePageId === page.id && renamingPageId !== page.id && (
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
@@ -1929,47 +1956,7 @@ const DashboardBuilder = () => {
                         )}
                     </AnimatePresence>
 
-                    {/* Floating AI Chat */}
-                    <AnimatePresence>
-                        {isAIChatOpen ? (
-                            <AIChatBot
-                                isOpen={isAIChatOpen}
-                                onClose={() => setIsAIChatOpen(false)}
-                                viewer={viewer}
-                                onDataClick={(ids) => setCurrentSelection(ids)}
-                            />
-                        ) : (
-                            <motion.button
-                                initial={{ scale: 0, opacity: 0 }}
-                                animate={{ scale: 1, opacity: 1 }}
-                                whileHover={{ scale: 1.1 }}
-                                whileTap={{ scale: 0.9 }}
-                                onClick={() => setIsAIChatOpen(true)}
-                                style={{
-                                    position: 'fixed',
-                                    bottom: '24px',
-                                    right: '24px',
-                                    width: '48px',
-                                    height: '48px',
-                                    borderRadius: '24px',
-                                    background: 'var(--color-primary)',
-                                    color: theme === 'light' ? '#fff' : '#000',
-                                    border: 'none',
-                                    boxShadow: theme === 'light'
-                                        ? '0 8px 32px rgba(63, 50, 241, 0.4)'
-                                        : '0 8px 32px rgba(204, 246, 85, 0.4)',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    zIndex: 9999,
-                                    cursor: 'pointer'
-                                }}
-                                title="AI Assistant"
-                            >
-                                <MessageSquare className="w-5 h-5" />
-                            </motion.button>
-                        )}
-                    </AnimatePresence>
+
                 </>
             </ErrorBoundary >
         </div >

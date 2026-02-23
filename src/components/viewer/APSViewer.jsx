@@ -2,16 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import FileExplorer from './FileExplorer';
 import apsService from '../../services/apsService';
-import AIRenderOverlay from './AIRenderOverlay';
+
 import RevitSyncPanel from './RevitSyncPanel';
-import { Sparkles, Maximize2, Info, Eye, Zap } from 'lucide-react';
+import { Maximize2, Info, Eye, Zap } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
 const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse, currentThematicColors }) => {
     const viewerContainer = useRef(null);
     const [viewer, setViewer] = useState(null);
     const [error, setError] = useState(null);
-    const [showRenderOverlay, setShowRenderOverlay] = useState(false);
     const { theme } = useTheme();
     const { title = '3D Model Viewer' } = config;
 
@@ -223,11 +222,6 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                                     onClick={() => viewer?.navigation.setRequestFitToView(true)}
                                     title="Fit to View"
                                 />
-                                <Sparkles
-                                    className="w-3.5 h-3.5 cursor-pointer text-indigo-400 hover:text-indigo-300 transition-colors"
-                                    onClick={() => setShowRenderOverlay(true)}
-                                    title="Nano Bana AI Render"
-                                />
                             </>
                         )}
                     </div>
@@ -288,15 +282,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                         </div>
                     )}
 
-                    <AnimatePresence>
-                        {showRenderOverlay && (
-                            <AIRenderOverlay
-                                isOpen={showRenderOverlay}
-                                onClose={() => setShowRenderOverlay(false)}
-                                onCapture={handleCapture}
-                            />
-                        )}
-                    </AnimatePresence>
+
                 </div>
 
                 {/* Revit Bridge Sync Panel - Bottom Bar */}

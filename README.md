@@ -60,10 +60,9 @@
 ### Configuration
 Create a `.env` file in the root directory:
 ```env
-VITE_APS_CLIENT_ID=your_client_id
-VITE_APS_CLIENT_SECRET=your_client_secret
-VITE_APS_CALLBACK_URL=http://localhost:5173/callback
-VITE_APS_SCOPES=data:read viewables:read
+APS_CLIENT_ID=your_client_id
+APS_CLIENT_SECRET=your_client_secret
+APS_REDIRECT_URL=http://localhost:8080/api/auth/callback
 ```
 
 ### Run Locally

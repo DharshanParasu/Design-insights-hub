@@ -22,7 +22,7 @@ const TABS = [
     { id: 'calculations', label: 'Calculations', icon: Calculator },
     { id: 'schema', label: 'Schema', icon: TableProperties },
     { id: 'preview', label: 'Data Preview', icon: Eye },
-    { id: 'clash', label: 'Clash', icon: AlertTriangle },
+    // { id: 'clash', label: 'Clash', icon: AlertTriangle },
     { id: 'checker', label: 'Model Checker', icon: CheckSquare }
 ];
 
@@ -358,7 +358,21 @@ const FilterGroup = ({ group, availableProperties, onUpdate, viewer, masterData,
 };
 
 
-const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onPropertiesLoaded, hasViewerComponent, onRefreshAll, isRefreshing, availableProperties, isCollapsed, masterData, modelLoaded }) => {
+const DataSourcesPanel = ({
+    projectData,
+    onUpdateProjectData,
+    viewer,
+    onPropertiesLoaded,
+    hasViewerComponent,
+    onRefreshAll,
+    isRefreshing,
+    availableProperties,
+    isCollapsed,
+    masterData,
+    modelLoaded,
+    forceOpen = false,
+    onClose
+}) => {
     const { theme } = useTheme();
     const [activeTab, setActiveTab] = useState('model');
     const [showFileExplorer, setShowFileExplorer] = useState(false);
@@ -625,7 +639,18 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
         });
     };
 
-    const [isExpanded, setIsExpanded] = useState(false);
+    const [isExpanded, setIsExpanded] = useState(forceOpen);
+
+    useEffect(() => {
+        if (forceOpen) {
+            setIsExpanded(true);
+        }
+    }, [forceOpen]);
+
+    const handleClose = () => {
+        setIsExpanded(false);
+        onClose?.();
+    };
 
     const containerStyle = {
         position: 'fixed',
@@ -1627,48 +1652,9 @@ const DataSourcesPanel = ({ projectData, onUpdateProjectData, viewer, onProperti
 
     return (
         <>
-            <div style={{
-                padding: isCollapsed ? '12px 8px' : '16px',
-                background: 'var(--color-bg-base)',
-                borderRadius: 'var(--radius-md)',
-                border: '1px solid var(--color-border)',
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: isCollapsed ? 'center' : 'stretch'
-            }}>
-                {!isCollapsed && (
-                    <>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-                            <h3 style={{ margin: 0, fontSize: '12px', fontWeight: '600', color: 'var(--color-text-base)' }}>PROJECT DATA</h3>
-                            {projectData.model && <span style={{ fontSize: '10px', color: '#4ade80' }}>● Active</span>}
-                        </div>
-                        <div style={{ fontSize: '11px', color: 'var(--color-text-subdued)', marginBottom: '12px' }}>
-                            {projectData.model ? projectData.model.name : 'No model linked'}
-                        </div>
-                    </>
-                )}
-                <button
-                    onClick={() => setIsExpanded(true)}
-                    className={isCollapsed ? 'rounded-lg cursor-pointer p-2 bg-transparent hover:bg-[var(--color-hover)] transition-all flex items-center justify-center text-[var(--color-text-muted)] hover:text-lime-400' : 'btn btn-primary'}
-                    style={{
-                        width: '100%',
-                        padding: '8px',
-                        fontSize: '12px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: isCollapsed ? 0 : '8px'
-                    }}
-                    title="Manage Sources"
-                >
-                    <Database className={isCollapsed ? "w-8 h-8" : "w-4 h-4"} />
-                    {!isCollapsed && <span>Manage Sources</span>}
-                </button>
-            </div>
-
             {isExpanded && createPortal(
                 <>
-                    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 999, backdropFilter: 'blur(4px)' }} onClick={() => setIsExpanded(false)} />
+                    <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.6)', zIndex: 999, backdropFilter: 'blur(4px)' }} onClick={handleClose} />
                     {renderContent()}
                 </>,
                 document.body
