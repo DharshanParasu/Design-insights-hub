@@ -86,7 +86,7 @@ const MultiSelectDropdown = ({ values, selectedValues, onToggle, loading }) => {
                             top: 'calc(100% + 4px)',
                             left: 0,
                             right: 0,
-                            background: '#1a1c1e',
+                            background: 'var(--color-bg-elevated)',
                             border: '1px solid var(--color-border)',
                             borderRadius: '4px',
                             zIndex: 1000,
@@ -141,7 +141,7 @@ const MultiSelectDropdown = ({ values, selectedValues, onToggle, loading }) => {
                         <div style={{ padding: '6px', borderTop: '1px solid var(--color-border)', display: 'flex', gap: '8px' }}>
                             <button
                                 onClick={(e) => { e.stopPropagation(); setSearch(''); setIsOpen(false); }}
-                                style={{ flex: 1, padding: '4px', background: 'var(--color-primary)', color: '#000', border: 'none', borderRadius: '3px', fontSize: '10px', cursor: 'pointer', fontWeight: 'bold' }}
+                                style={{ flex: 1, padding: '4px', background: 'var(--color-primary)', color: '#ffffff', border: 'none', borderRadius: '3px', fontSize: '10px', cursor: 'pointer', fontWeight: '700' }}
                             >DONE</button>
                         </div>
                     </motion.div>

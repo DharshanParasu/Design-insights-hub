@@ -83,9 +83,12 @@ app.get('/api/auth/callback', async (req, res) => {
             } catch (e) { /* ignore state parse errors */ }
         }
 
-        // Redirect back to the frontend with the token in the URL hash or query params
-        // Putting it in the hash keeps it out of server logs
-        res.redirect(`${returnPath}#access_token=${access_token}&expires_in=${expires_in}`);
+        // Redirect back to the FRONTEND with the token
+        // returnPath may be a full URL (e.g. "http://localhost:3000/") or just a path (e.g. "/")
+        const FRONTEND_URL = process.env.APS_FRONTEND_URL || 'http://localhost:3000';
+        const base = returnPath.startsWith('http') ? returnPath.replace(/\/$/, '') : `${FRONTEND_URL}${returnPath}`;
+        const redirectTo = `${base}#access_token=${access_token}&expires_in=${expires_in}`;
+        res.redirect(redirectTo);
 
     } catch (error) {
         console.error('Error exchanging code for token:', error.response?.data || error.message);

@@ -7,6 +7,7 @@ import Draggable from 'react-draggable';
 import 'react-grid-layout/css/styles.css';
 import { storageService } from '../../services/storageService';
 import PieChart from '../charts/PieChart';
+import DonutChart from '../charts/DonutChart';
 import BarChart from '../charts/BarChart';
 import LineChart from '../charts/LineChart';
 import KPICard from '../charts/KPICard';
@@ -22,7 +23,7 @@ import analyticsService from '../../services/analyticsService';
 import exportUtils from '../../utils/exportUtils';
 import * as XLSX from 'xlsx';
 import apsService from '../../services/apsService';
-import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save } from 'lucide-react';
+import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save, Disc } from 'lucide-react';
 import DataSourcesPanel from './DataSourcesPanel';
 import { useTheme } from '../../context/ThemeContext';
 import { useBuilder } from '../../context/BuilderContext';
@@ -31,6 +32,7 @@ const componentTypes = [
     { type: 'viewer', icon: Box, label: '3D Viewer', component: APSViewer, defaultSize: { w: 6, h: 4 } },
     { type: 'filter', icon: Search, label: 'Property Filter', component: PropertyFilter, defaultSize: { w: 3, h: 4 } },
     { type: 'pie', icon: PieChartIcon, label: 'Pie Chart', component: PieChart, defaultSize: { w: 3, h: 3 } },
+    { type: 'donut', icon: Disc, label: 'Donut Chart', component: DonutChart, defaultSize: { w: 3, h: 3 } },
     { type: 'bar', icon: BarChart3, label: 'Bar Chart', component: BarChart, defaultSize: { w: 4, h: 3 } },
     { type: 'line', icon: TrendingUp, label: 'Line Chart', component: LineChart, defaultSize: { w: 6, h: 3 } },
     { type: 'kpi', icon: Target, label: 'KPI Card', component: KPICard, defaultSize: { w: 2, h: 2 } },
@@ -1379,11 +1381,11 @@ const DashboardBuilder = () => {
                                                 </div>
 
                                                 {/* Other simplified settings components here... using current logic */}
-                                                {['pie', 'bar', 'line', 'kpi', 'table', 'schedule', 'iframe', 'image', 'text'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
+                                                {['pie', 'donut', 'bar', 'line', 'kpi', 'table', 'schedule', 'iframe', 'image', 'text'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
                                                     <div className="flex flex-col gap-4">
                                                         {/* Attribute Picker, Filters, etc. - reused */}
                                                         {/* Standard Attribute Picker for Single-Value Charts */}
-                                                        {['pie', 'bar', 'line', 'kpi'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
+                                                        {['pie', 'donut', 'bar', 'line', 'kpi'].includes(components.find(c => c.id === selectedComponentId)?.type) && (
                                                             <div>
                                                                 <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Data Attribute</label>
                                                                 <select
@@ -1394,6 +1396,38 @@ const DashboardBuilder = () => {
                                                                     <option value="">Select property...</option>
                                                                     {availableProperties.map(p => <option key={p} value={p}>{p}</option>)}
                                                                 </select>
+                                                            </div>
+                                                        )}
+
+                                                        {/* Donut-specific Settings */}
+                                                        {components.find(c => c.id === selectedComponentId)?.type === 'donut' && (
+                                                            <div className="flex flex-col gap-3">
+                                                                <div>
+                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">
+                                                                        Inner Radius: {components.find(c => c.id === selectedComponentId)?.config.innerRadius ?? 60}%
+                                                                    </label>
+                                                                    <input
+                                                                        type="range"
+                                                                        min="30"
+                                                                        max="80"
+                                                                        value={components.find(c => c.id === selectedComponentId)?.config.innerRadius ?? 60}
+                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { innerRadius: Number(e.target.value) })}
+                                                                        className="w-full accent-[var(--color-primary)]"
+                                                                    />
+                                                                    <div className="flex justify-between text-[9px] text-[var(--color-text-muted)]">
+                                                                        <span>Thin</span><span>Thick</span>
+                                                                    </div>
+                                                                </div>
+                                                                <div>
+                                                                    <label className="text-[9px] text-[var(--color-text-muted)] uppercase font-bold tracking-widest mb-1.5 block">Center Label</label>
+                                                                    <input
+                                                                        type="text"
+                                                                        value={components.find(c => c.id === selectedComponentId)?.config.centerLabel ?? 'Total Count'}
+                                                                        onChange={(e) => updateComponentConfig(selectedComponentId, { centerLabel: e.target.value })}
+                                                                        placeholder="e.g. Total Count"
+                                                                        className="w-full bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded px-2.5 py-1.5 text-[11px] text-[var(--color-text-base)] focus:border-indigo-500 outline-none transition-colors"
+                                                                    />
+                                                                </div>
                                                             </div>
                                                         )}
 

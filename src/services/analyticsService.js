@@ -1188,7 +1188,8 @@ class AnalyticsService {
                             fail: failingDbIds.length,
                             passRate: applicable > 0 ? (passingDbIds.length / applicable) * 100 : 100,
                             passingDbIds,
-                            failingDbIds
+                            failingDbIds,
+                            ignoredDbIds
                         };
                     });
 
