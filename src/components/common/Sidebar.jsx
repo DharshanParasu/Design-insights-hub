@@ -21,6 +21,8 @@ import {
     Trash2,
     LogOut,
     ArrowDownUp,
+    CloudDownload,
+    CloudUpload,
     RefreshCw,
 } from 'lucide-react';
 
@@ -49,6 +51,8 @@ const Sidebar = ({
     onRefresh,
     onEditDashboard,
     onExitView,
+    onSyncToCloud,
+    onLoadFromCloud,
 }) => {
     const [isComponentsExpanded, setIsComponentsExpanded] = useState(true);
     const location = useLocation();
@@ -174,14 +178,27 @@ const Sidebar = ({
                         title: 'PROJECT',
                         items: [
                             { icon: Home, label: 'Overview', path: `/project/${projectId}` },
-                            { icon: LayoutGrid, label: 'Dashboards', path: `/project/${projectId}`, isActive: location.pathname === `/project/${projectId}` },
-                            { icon: Box, label: '3D Models', path: `/project/${projectId}`, isInfo: true },
                         ]
                     },
                     {
                         title: 'QUICK ACTIONS',
                         items: [
                             { icon: Plus, label: 'New Dashboard', path: `/project/${projectId}/dashboard/new`, highlight: true },
+                        ]
+                    },
+                    {
+                        title: 'CLOUD SYNC',
+                        items: [
+                            {
+                                icon: CloudDownload,
+                                label: 'Load from Cloud',
+                                action: () => onLoadFromCloud && onLoadFromCloud()
+                            },
+                            {
+                                icon: CloudUpload,
+                                label: 'Sync to Cloud',
+                                action: () => onSyncToCloud && onSyncToCloud()
+                            },
                         ]
                     }
                 ]
@@ -216,7 +233,7 @@ const Sidebar = ({
                     whileHover={{ backgroundColor: 'var(--color-hover)' }}
                     whileTap={{ scale: 0.98 }}
                     title={isCollapsed ? item.label : ''}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 cursor-pointer ${isCollapsed ? 'justify-center' : ''} ${isActive ? 'bg-[var(--color-hover)] text-[var(--color-text-base)] font-semibold border-l-2 border-[var(--color-primary)]' : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)]'}`}
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-all duration-200 cursor-pointer ${isCollapsed ? 'justify-center' : ''} ${isActive ? `${item.rightIcon ? '' : 'bg-[var(--color-hover)]'} text-[var(--color-text-base)] font-semibold border-l-2 border-[var(--color-primary)]` : 'text-[var(--color-text-muted)] hover:text-[var(--color-text-base)]'}`}
                 >
                     <div className="min-w-[20px] flex items-center justify-center">
                         <Icon className="w-4 h-4" style={{ color: isActive ? accentColor : undefined }} />

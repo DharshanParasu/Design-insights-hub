@@ -396,14 +396,15 @@ const ScheduleVisual = (props) => {
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <button
-                        className="p-2 bg-white/5 hover:bg-white/10 rounded-full transition-colors"
+                        className="p-2 hover:bg-[var(--color-hover)] rounded-full transition-colors"
                         onClick={() => { setIsPlaying(false); setCurrentDate(startDate); }}
                         title="Reset"
                     >
-                        <RotateCcw className="w-4 h-4 text-white" />
+                        <RotateCcw className="w-4 h-4 text-[var(--color-text-base)]" />
                     </button>
                     <button
-                        className="w-10 h-10 flex items-center justify-center bg-lime-400 hover:bg-lime-500 text-black rounded-full transition-colors shadow-lg shadow-lime-400/20"
+                        className="w-10 h-10 flex items-center justify-center rounded-full transition-colors shadow-lg"
+                        style={{ background: 'var(--color-primary)', color: 'var(--color-primary-fg)' }}
                         onClick={() => {
                             if (!isPlaying && !currentDate && startDate) {
                                 setCurrentDate(startDate);
@@ -413,7 +414,7 @@ const ScheduleVisual = (props) => {
                     >
                         {isPlaying ? <Pause className="w-5 h-5 fill-current" /> : <Play className="w-5 h-5 fill-current" />}
                     </button>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.05)', padding: '4px 8px', borderRadius: '8px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--color-bg-surface)', border: '1px solid var(--color-border)', padding: '4px 8px', borderRadius: '8px' }}>
                         <span style={{ fontSize: '10px', color: 'var(--color-text-subdued)', whiteSpace: 'nowrap' }}>Speed:</span>
                         <input
                             type="range"

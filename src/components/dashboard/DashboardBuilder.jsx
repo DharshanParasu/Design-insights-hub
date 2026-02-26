@@ -1850,109 +1850,75 @@ const DashboardBuilder = () => {
                     {/* File Explorer Modal */}
                     <AnimatePresence>
                         {showFileExplorer && (
-                            <div style={{
-                                position: 'fixed',
-                                inset: 0,
-                                background: 'rgba(0,0,0,0.8)',
-                                backdropFilter: 'blur(4px)',
-                                zIndex: 1000,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center'
-                            }}>
-                                <div
-                                    style={{
-                                        width: '80%',
-                                        height: '80%',
-                                        background: 'var(--color-bg-elevated)',
-                                        borderRadius: 'var(--radius-lg)',
-                                        overflow: 'hidden',
-                                        display: 'flex',
-                                        flexDirection: 'column'
-                                    }}
-                                >
-                                    <div style={{
-                                        padding: 'var(--spacing-md)',
-                                        borderBottom: '1px solid var(--color-border)',
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'center'
-                                    }}>
-                                        <h3>Select 3D Model</h3>
-                                        <button onClick={() => setShowFileExplorer(false)} className="btn-icon">×</button>
-                                    </div>
-                                    <div style={{ flex: 1, overflow: 'auto' }}>
-                                        <FileExplorer
-                                            onSelect={async (selection) => {
-                                                if (fileExplorerTarget === 'viewer') {
-                                                    // Handle the structure returned by FileExplorer: { project, model, modelUrn }
-                                                    setProjectData(prev => ({
-                                                        ...prev,
-                                                        model: {
-                                                            urn: selection.modelUrn,
-                                                            name: selection.model.name,
-                                                            projectName: selection.project.name || 'Unknown Project'
+                            <FileExplorer
+                                onClose={() => setShowFileExplorer(false)}
+                                onSelect={async (selection) => {
+                                    if (fileExplorerTarget === 'viewer') {
+                                        // Handle the structure returned by FileExplorer: { project, model, modelUrn }
+                                        setProjectData(prev => ({
+                                            ...prev,
+                                            model: {
+                                                urn: selection.modelUrn,
+                                                name: selection.model.name,
+                                                projectName: selection.project.name || 'Unknown Project'
+                                            }
+                                        }));
+                                        setModelLoaded(false);
+                                        setAvailableProperties([]);
+                                        setShowFileExplorer(false);
+                                    } else {
+                                        // Target is a component (e.g. Schedule) expecting an Excel file
+                                        if (selection.model.name.endsWith('.xlsx')) {
+                                            try {
+                                                console.log('Fetching Excel file...', selection.model.name);
+                                                console.log('Target Component ID:', fileExplorerTarget);
+
+                                                // Use the raw URN (Version ID) and Project ID
+                                                const buffer = await analyticsService.apsService.getFileContent(
+                                                    selection.model.projectId,
+                                                    selection.model.urn // Version ID
+                                                );
+
+                                                const workbook = XLSX.read(buffer, { type: 'array' });
+                                                const sheetName = workbook.SheetNames[0];
+                                                const worksheet = workbook.Sheets[sheetName];
+                                                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+
+                                                if (jsonData && jsonData.length > 0) {
+                                                    const headers = jsonData[0];
+                                                    console.log('Excel Headers:', headers);
+
+                                                    // Update the component config
+                                                    updateComponentConfig(fileExplorerTarget, {
+                                                        excelParams: {
+                                                            fileName: selection.model.name,
+                                                            urn: selection.model.urn,
+                                                            projectId: selection.model.projectId,
+                                                            headers: headers,
+                                                            // Initialize mappings
+                                                            modelKey: '',
+                                                            excelKey: '',
+                                                            excelName: '',
+                                                            excelStart: '',
+                                                            excelEnd: ''
                                                         }
-                                                    }));
-                                                    setModelLoaded(false);
-                                                    setAvailableProperties([]);
-                                                    setShowFileExplorer(false);
+                                                    });
                                                 } else {
-                                                    // Target is a component (e.g. Schedule) expecting an Excel file
-                                                    if (selection.model.name.endsWith('.xlsx')) {
-                                                        try {
-                                                            console.log('Fetching Excel file...', selection.model.name);
-                                                            console.log('Target Component ID:', fileExplorerTarget);
-
-                                                            // Use the raw URN (Version ID) and Project ID
-                                                            const buffer = await analyticsService.apsService.getFileContent(
-                                                                selection.model.projectId,
-                                                                selection.model.urn // Version ID
-                                                            );
-
-                                                            const workbook = XLSX.read(buffer, { type: 'array' });
-                                                            const sheetName = workbook.SheetNames[0];
-                                                            const worksheet = workbook.Sheets[sheetName];
-                                                            const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-                                                            if (jsonData && jsonData.length > 0) {
-                                                                const headers = jsonData[0];
-                                                                console.log('Excel Headers:', headers);
-
-                                                                // Update the component config
-                                                                updateComponentConfig(fileExplorerTarget, {
-                                                                    excelParams: {
-                                                                        fileName: selection.model.name,
-                                                                        urn: selection.model.urn,
-                                                                        projectId: selection.model.projectId,
-                                                                        headers: headers,
-                                                                        // Initialize mappings
-                                                                        modelKey: '',
-                                                                        excelKey: '',
-                                                                        excelName: '',
-                                                                        excelStart: '',
-                                                                        excelEnd: ''
-                                                                    }
-                                                                });
-                                                            } else {
-                                                                alert('Excel file appears strictly empty or invalid.');
-                                                            }
-
-                                                        } catch (error) {
-                                                            console.error("Error processing Excel file:", error);
-                                                            alert("Failed to download or parse Excel file. See console.");
-                                                        }
-                                                        setShowFileExplorer(false);
-                                                    } else {
-                                                        alert("Please select a valid .xlsx file.");
-                                                        // Do NOT close explorer
-                                                    }
+                                                    alert('Excel file appears strictly empty or invalid.');
                                                 }
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-                            </div>
+
+                                            } catch (error) {
+                                                console.error("Error processing Excel file:", error);
+                                                alert("Failed to download or parse Excel file. See console.");
+                                            }
+                                            setShowFileExplorer(false);
+                                        } else {
+                                            alert("Please select a valid .xlsx file.");
+                                            // Do NOT close explorer
+                                        }
+                                    }
+                                }}
+                            />
                         )}
                     </AnimatePresence>
 

@@ -5,10 +5,13 @@ import DashboardCard from './DashboardCard';
 import { storageService } from '../../services/storageService';
 import { ArrowLeft, Plus, LayoutGrid, BarChart3, Clock, CloudUpload, CloudDownload, Loader2, X, List, Search, Trash2, ArrowRight } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { createPortal } from 'react-dom';
+import { useBuilder } from '../../context/BuilderContext';
 
 const OverviewPage = () => {
     const navigate = useNavigate();
     const { projectId } = useParams();
+    const { setBuilderCallbacks } = useBuilder();
     const [dashboards, setDashboards] = useState([]);
     const [searchQuery, setSearchQuery] = useState('');
     const [viewMode, setViewMode] = useState('list'); // 'list' | 'tile'
@@ -27,6 +30,18 @@ const OverviewPage = () => {
         loadProjectDetails();
         loadDashboards();
     }, [projectId]);
+
+    useEffect(() => {
+        // Register sidebar actions
+        setBuilderCallbacks({
+            onSyncToCloud: handleSyncToCloud,
+            onLoadFromCloud: handleLoadFromCloud
+        });
+
+        return () => {
+            setBuilderCallbacks({});
+        };
+    }, [project, isSyncing, isLoadingCloud]);
 
     const loadProjectDetails = () => {
         const proj = storageService.getProject(projectId);
@@ -81,60 +96,24 @@ const OverviewPage = () => {
             exit={{ opacity: 0 }}
             className="w-full max-w-[1800px] mx-auto p-8"
         >
-            {/* Header Section */}
-            <div className="flex justify-between items-end mb-8 border-b border-[var(--color-border)] pb-6">
-                <div>
-                    <div className="flex items-center gap-2 text-sm font-mono uppercase tracking-widest mb-2 cursor-pointer hover:underline" style={{ color: accent }} onClick={() => navigate('/projects')}>
-                        <ArrowLeft className="w-4 h-4" /> Back to Projects
+            {/* Header Mounted to Portal */}
+            {document.getElementById('builder-header-portal') && createPortal(
+                <div className="flex-1 flex items-center justify-between w-full">
+                    {/* Project Info */}
+                    <div className="flex items-center gap-2">
+                        <div className="text-[var(--color-text-subdued)] text-xs font-semibold uppercase tracking-widest">Project</div>
+                        <div className="text-[var(--color-text-subdued)] text-xs">/</div>
+                        <div className="flex flex-col">
+                            <h1 className="text-sm font-bold text-[var(--color-text-base)] m-0 tracking-tight">{project.name}</h1>
+                            <div className="text-[10px] text-[var(--color-text-muted)] flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full" style={{ background: accent }}></span>
+                                {project.hubName} (ACC)
+                            </div>
+                        </div>
                     </div>
-                    <h1 className="text-4xl font-black text-[var(--color-text-base)] tracking-tight">
-                        {project.name}
-                    </h1>
-                    <p className="text-[var(--color-text-muted)] mt-1 flex items-center gap-2">
-                        <span className="w-2 h-2 rounded-full" style={{ background: accent }}></span>
-                        {project.hubName} (ACC)
-                    </p>
-                </div>
-
-                <div className="flex gap-4">
-                    <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={handleLoadFromCloud}
-                        disabled={isLoadingCloud}
-                        className="btn btn-primary"
-                        style={{ boxShadow: `0 0 25px ${accentRgba}` }}
-                        title="Load shared dashboards from ACC"
-                    >
-                        {isLoadingCloud ? <Loader2 className="w-5 h-5 animate-spin" /> : <CloudDownload className="w-5 h-5" />}
-                        Load from Cloud
-                    </motion.button>
-
-                    <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={handleSyncToCloud}
-                        disabled={isSyncing}
-                        className="btn btn-primary"
-                        style={{ boxShadow: `0 0 25px ${accentRgba}` }}
-                        title="Sync local dashboards to ACC for others to see"
-                    >
-                        {isSyncing ? <Loader2 className="w-5 h-5 animate-spin" /> : <CloudUpload className="w-5 h-5" />}
-                        Sync to Cloud
-                    </motion.button>
-
-                    <motion.button
-                        whileHover={{ scale: 1.05 }}
-                        whileTap={{ scale: 0.95 }}
-                        onClick={() => setShowCreateModal(true)}
-                        className="btn btn-primary"
-                        style={{ boxShadow: `0 0 25px ${accentRgba}` }}
-                    >
-                        <Plus className="w-5 h-5" />
-                        Create Dashboard
-                    </motion.button>
-                </div>
-            </div>
+                </div>,
+                document.getElementById('builder-header-portal')
+            )}
 
             {/* Create Dashboard Modal */}
             {showCreateModal && (
@@ -150,14 +129,16 @@ const OverviewPage = () => {
 
             {/* Section: Recent Dashboards */}
             <section className="mb-16">
-                <div className="flex justify-between items-center mb-6">
-                    <h2 className="text-3xl font-bold text-[var(--color-text-base)] tracking-tight">
+                {/* Dashboard List Header */}
+                <div className="flex justify-between items-center mb-8">
+                    <h2 className="text-3xl font-black text-[var(--color-text-base)] tracking-tight">
                         Dashboards
                     </h2>
 
-                    {/* Search + View Toggle Row */}
-                    <div className="flex items-center gap-3 mt-6">
-                        <div className="relative flex-1 group">
+                    {/* Search & Toggle Actions */}
+                    <div className="flex items-center gap-4">
+                        {/* Search Input Row */}
+                        <div className="relative group min-w-[300px]">
                             <input
                                 type="text"
                                 placeholder="Search dashboards..."

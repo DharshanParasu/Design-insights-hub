@@ -77,7 +77,7 @@ const APSModelSelector = ({ onSelect, onClose }) => {
             style={{
                 position: 'fixed',
                 inset: 0,
-                background: 'rgba(0, 0, 0, 0.8)',
+                background: 'rgba(0, 0, 0, 0.5)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -137,6 +137,7 @@ const APSModelSelector = ({ onSelect, onClose }) => {
                                 onClick={() => setStep('projects')}
                                 className="btn-icon"
                                 title="Back to projects"
+                                style={{ color: 'var(--color-text-base)' }}
                             >
                                 ←
                             </motion.button>
@@ -147,6 +148,7 @@ const APSModelSelector = ({ onSelect, onClose }) => {
                             onClick={onClose}
                             className="btn-icon"
                             title="Close"
+                            style={{ color: 'var(--color-text-base)' }}
                         >
                             ×
                         </motion.button>

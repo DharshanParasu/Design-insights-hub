@@ -2,10 +2,11 @@ import React, { useState, useMemo } from 'react';
 import { useTheme } from '../../context/ThemeContext';
 import { Search, Save, Filter, ChevronsUp, ChevronsDown, Box, FileSpreadsheet, RotateCcw, CheckSquare, Square } from 'lucide-react';
 
-const SchemaTable = ({ schema = {}, onUpdateSchema }) => {
+const SchemaTable = ({ schema = {}, onUpdateSchema, activeOnly = false }) => {
     const { theme } = useTheme();
     const [searchQuery, setSearchQuery] = useState('');
     const [sortConfig, setSortConfig] = useState({ key: 'source', direction: 'asc' });
+    const [showActiveOnly, setShowActiveOnly] = useState(activeOnly); // Internal state
 
     // Helper to update a single property
     const handlePropUpdate = (key, field, value) => {
@@ -49,6 +50,10 @@ const SchemaTable = ({ schema = {}, onUpdateSchema }) => {
             );
         }
 
+        if (showActiveOnly) {
+            props = props.filter(p => p.include);
+        }
+
         // Sort
         props.sort((a, b) => {
             if (a[sortConfig.key] < b[sortConfig.key]) return sortConfig.direction === 'asc' ? -1 : 1;
@@ -57,7 +62,7 @@ const SchemaTable = ({ schema = {}, onUpdateSchema }) => {
         });
 
         return props;
-    }, [schema, searchQuery, sortConfig]);
+    }, [schema, searchQuery, sortConfig, showActiveOnly]);
 
     const handleSort = (key) => {
         let direction = 'asc';
@@ -98,7 +103,17 @@ const SchemaTable = ({ schema = {}, onUpdateSchema }) => {
                     </div>
                 </div>
 
-                <div style={{ display: 'flex', gap: '8px' }}>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--color-text-base)', cursor: 'pointer', marginRight: '8px' }}>
+                        <input
+                            type="checkbox"
+                            checked={showActiveOnly}
+                            onChange={(e) => setShowActiveOnly(e.target.checked)}
+                            style={{ cursor: 'pointer' }}
+                        />
+                        Show Active Only
+                    </label>
+                    <div style={{ width: '1px', height: '16px', background: 'var(--color-border)', margin: '0 4px' }}></div>
                     <button
                         onClick={() => handleBulkAction('enable_all')}
                         className="btn-secondary"

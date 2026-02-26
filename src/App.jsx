@@ -206,6 +206,8 @@ function SidebarWithBuilder({ user, isCollapsed, toggleCollapse }) {
       onOpenSettings={builder.callbacks.onOpenSettings}
       componentTypes={builder.callbacks.componentTypes}
       onExit={builder.callbacks.onExit}
+      onSyncToCloud={builder.callbacks.onSyncToCloud}
+      onLoadFromCloud={builder.callbacks.onLoadFromCloud}
     />
   );
 }

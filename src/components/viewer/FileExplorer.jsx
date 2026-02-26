@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     Building2,
@@ -127,7 +128,7 @@ const FileExplorer = ({ onSelect, onClose }) => {
         }
     };
 
-    return (
+    return createPortal(
         <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -135,31 +136,27 @@ const FileExplorer = ({ onSelect, onClose }) => {
             style={{
                 position: 'fixed',
                 inset: 0,
-                background: 'rgba(0, 0, 0, 0.85)',
-                backdropFilter: 'blur(8px)',
+                background: 'var(--color-bg-base)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                zIndex: 2000,
-                padding: 'var(--spacing-xl)'
+                zIndex: 9999,
+                padding: 0
             }}
             onClick={onClose}
         >
             <motion.div
-                initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: 20 }}
                 onClick={(e) => e.stopPropagation()}
                 style={{
-                    background: 'var(--color-bg-elevated)',
-                    borderRadius: 'var(--radius-lg)',
-                    width: '100%',
-                    maxWidth: '800px',
-                    height: '80vh',
+                    background: 'var(--color-bg-base)',
+                    width: '100vw',
+                    height: '100vh',
                     display: 'flex',
                     flexDirection: 'column',
-                    boxShadow: '0 20px 50px rgba(0,0,0,0.5)',
-                    border: '1px solid rgba(255,255,255,0.1)'
+                    overflow: 'hidden'
                 }}
             >
                 {/* Header */}
@@ -169,13 +166,13 @@ const FileExplorer = ({ onSelect, onClose }) => {
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    background: 'rgba(255,255,255,0.03)'
+                    background: 'var(--color-bg-surface)'
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <FolderOpen className="w-5 h-5 text-[var(--color-primary)]" />
                         <h2 style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>Select Model</h2>
                     </div>
-                    <button onClick={onClose} className="btn-icon">
+                    <button onClick={onClose} className="btn-icon" style={{ color: 'var(--color-text-base)' }}>
                         <X className="w-5 h-5" />
                     </button>
                 </div>
@@ -187,7 +184,7 @@ const FileExplorer = ({ onSelect, onClose }) => {
                         borderRight: '1px solid var(--color-border)',
                         display: 'flex',
                         flexDirection: 'column',
-                        background: 'rgba(0,0,0,0.1)'
+                        background: 'var(--color-bg-surface)'
                     }}>
                         <div style={{ padding: '12px', borderBottom: '1px solid var(--color-border)' }}>
                             <div style={{ position: 'relative' }}>
@@ -200,10 +197,10 @@ const FileExplorer = ({ onSelect, onClose }) => {
                                     style={{
                                         width: '100%',
                                         padding: '6px 10px 6px 34px',
-                                        background: 'rgba(255,255,255,0.05)',
+                                        background: 'var(--color-bg-base)',
                                         border: '1px solid var(--color-border)',
                                         borderRadius: 'var(--radius-sm)',
-                                        color: 'white',
+                                        color: 'var(--color-text-base)',
                                         fontSize: '0.85rem'
                                     }}
                                 />
@@ -277,7 +274,7 @@ const FileExplorer = ({ onSelect, onClose }) => {
                                     {filteredItems.length > 0 ? filteredItems.map((item) => (
                                         <motion.div
                                             key={item.id}
-                                            whileHover={{ background: 'rgba(255,255,255,0.05)' }}
+                                            whileHover={{ background: 'var(--color-hover)' }}
                                             onClick={() => handleItemClick(item)}
                                             style={{
                                                 padding: '12px 20px',
@@ -285,7 +282,7 @@ const FileExplorer = ({ onSelect, onClose }) => {
                                                 display: 'flex',
                                                 alignItems: 'center',
                                                 gap: '16px',
-                                                borderBottom: '1px solid rgba(255,255,255,0.03)',
+                                                borderBottom: '1px solid var(--color-border)',
                                                 transition: 'background 0.2s'
                                             }}
                                         >
@@ -352,7 +349,8 @@ const FileExplorer = ({ onSelect, onClose }) => {
                     <span>Powered by Autodesk Platform Services</span>
                 </div>
             </motion.div>
-        </motion.div>
+        </motion.div>,
+        document.body
     );
 };
 

@@ -15,15 +15,17 @@ import {
 import SchemaTable from './SchemaTable';
 
 const TABS = [
+    { id: 'cat-data', label: 'Data Management', isCategory: true },
     { id: 'model', label: '3D Model', icon: Box },
+    { id: 'schema', label: 'Schema', icon: TableProperties },
+    { id: 'preview', label: 'Data Preview', icon: Eye },
+    { id: 'cat-validation', label: 'Validation', isCategory: true },
+    { id: 'checker', label: 'Model Checker', icon: CheckSquare },
+    { id: 'cat-metrics', label: 'Metrics', isCategory: true },
     { id: 'schedule', label: 'Schedule', icon: Calendar },
     { id: 'cost', label: 'Cost', icon: DollarSign },
     { id: 'carbon', label: 'Carbon', icon: Leaf },
-    { id: 'calculations', label: 'Calculations', icon: Calculator },
-    { id: 'schema', label: 'Schema', icon: TableProperties },
-    { id: 'preview', label: 'Data Preview', icon: Eye },
-    // { id: 'clash', label: 'Clash', icon: AlertTriangle },
-    { id: 'checker', label: 'Model Checker', icon: CheckSquare }
+    { id: 'calculations', label: 'Calculations', icon: Calculator }
 ];
 
 /**
@@ -290,14 +292,14 @@ const FilterGroup = ({ group, availableProperties, onUpdate, viewer, masterData,
             position: 'relative'
         }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <div style={{ display: 'flex', background: 'var(--color-bg-base)', borderRadius: '4px', padding: '2px' }}>
+                <div style={{ display: 'flex', background: 'var(--color-bg-base)', borderRadius: '4px', padding: '2px', border: '1px solid var(--color-border)' }}>
                     <button
                         onClick={handleToggleLogic}
-                        style={{ padding: '2px 8px', fontSize: '10px', background: logic === 'and' ? 'var(--color-primary)' : 'transparent', color: logic === 'and' ? '#000' : 'var(--color-text-subdued)', border: 'none', borderRadius: '2px', cursor: 'pointer' }}
+                        style={{ padding: '2px 8px', fontSize: '10px', background: logic === 'and' ? 'var(--color-primary)' : 'transparent', color: logic === 'and' ? 'var(--color-bg-base)' : 'var(--color-text-subdued)', border: 'none', borderRadius: '2px', cursor: 'pointer', fontWeight: 'bold' }}
                     >AND</button>
                     <button
                         onClick={handleToggleLogic}
-                        style={{ padding: '2px 8px', fontSize: '10px', background: logic === 'or' ? 'var(--color-primary)' : 'transparent', color: logic === 'or' ? '#000' : 'var(--color-text-subdued)', border: 'none', borderRadius: '2px', cursor: 'pointer' }}
+                        style={{ padding: '2px 8px', fontSize: '10px', background: logic === 'or' ? 'var(--color-primary)' : 'transparent', color: logic === 'or' ? 'var(--color-bg-base)' : 'var(--color-text-subdued)', border: 'none', borderRadius: '2px', cursor: 'pointer', fontWeight: 'bold' }}
                     >OR</button>
                 </div>
 
@@ -755,7 +757,7 @@ const DataSourcesPanel = ({
                         )}
                     </button>
                     <button
-                        onClick={() => setIsExpanded(false)}
+                        onClick={handleClose}
                         className="btn-icon"
                         title="Close"
                         style={{ fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
@@ -774,6 +776,21 @@ const DataSourcesPanel = ({
                 {/* Vertical Sidebar for Tabs */}
                 <div style={{ width: '200px', background: 'var(--color-bg-base)', borderRight: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
                     {TABS.map(tab => {
+                        if (tab.isCategory) {
+                            return (
+                                <div key={tab.id} style={{
+                                    padding: '16px 16px 8px 16px',
+                                    fontSize: '10px',
+                                    fontWeight: '800',
+                                    textTransform: 'uppercase',
+                                    color: 'var(--color-text-muted)',
+                                    letterSpacing: '0.05em'
+                                }}>
+                                    {tab.label}
+                                </div>
+                            );
+                        }
+
                         const Icon = tab.icon;
                         const source = projectData?.sources?.[tab.id];
                         const status = source?.syncStatus;
@@ -967,10 +984,10 @@ const DataSourcesPanel = ({
                     ) : activeTab === 'checker' ? (
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                             <div style={{ padding: '16px', background: 'rgba(59, 130, 246, 0.1)', borderRadius: '8px', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
-                                <div style={{ fontSize: '14px', fontWeight: '600', color: '#93c5fd', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <div style={{ fontSize: '14px', fontWeight: '600', color: theme === 'light' ? '#2563eb' : '#93c5fd', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <CheckSquare className="w-5 h-5" /> Model Health Rule Sets
                                 </div>
-                                <div style={{ fontSize: '12px', color: '#bfdbfe', lineHeight: '1.5' }}>
+                                <div style={{ fontSize: '12px', color: theme === 'light' ? '#3b82f6' : '#bfdbfe', lineHeight: '1.5' }}>
                                     Group validation rules into Sets. Filtering at the Rule Set level allows you to target specific categories or systems for validation.
                                 </div>
                             </div>
@@ -1095,7 +1112,7 @@ const DataSourcesPanel = ({
                                                     >
                                                         <div style={{ padding: '16px' }}>
                                                             {/* Set-Level Filters */}
-                                                            <div style={{ marginBottom: '16px', padding: '12px', background: 'rgba(50, 50, 50, 0.3)', borderRadius: '6px' }}>
+                                                            <div style={{ marginBottom: '16px', padding: '12px', background: 'var(--color-bg-elevated)', border: '1px solid var(--color-border)', borderRadius: '6px' }}>
                                                                 <div style={{ fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--color-text-subdued)', marginBottom: '8px' }}>
                                                                     Filter Elements (Apply to all rules in this set)
                                                                 </div>
@@ -1337,9 +1354,9 @@ const DataSourcesPanel = ({
                                 <label style={{ fontSize: '11px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>CURRENT MODEL</label>
                                 {projectData.model ? (
                                     <div style={{ padding: '12px', background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.2)', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <span style={{ fontSize: '18px' }}><Box className="w-6 h-6 text-green-400" /></span>
+                                        <span style={{ fontSize: '18px' }}><Box className={`w-6 h-6 ${theme === 'light' ? 'text-green-600' : 'text-green-400'}`} /></span>
                                         <div>
-                                            <div style={{ fontSize: '13px', fontWeight: '600', color: '#4ade80' }}>{projectData.model.name}</div>
+                                            <div style={{ fontSize: '13px', fontWeight: '600', color: theme === 'light' ? '#16a34a' : '#4ade80' }}>{projectData.model.name}</div>
                                             <div style={{ fontSize: '11px', color: 'var(--color-text-subdued)' }}>{projectData.model.projectName}</div>
                                         </div>
                                     </div>
@@ -1550,10 +1567,10 @@ const DataSourcesPanel = ({
 
                     {/* Schema Selection Popup */}
                     <AnimatePresence>
-                        {showSchemaPopup && (
+                        {showSchemaPopup && createPortal(
                             <div style={{
                                 position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                                background: 'rgba(0,0,0,0.85)', zIndex: 3000,
+                                background: 'rgba(0,0,0,0.85)', zIndex: 9999,
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 backdropFilter: 'blur(8px)'
                             }}>
@@ -1562,12 +1579,12 @@ const DataSourcesPanel = ({
                                     animate={{ scale: 1, opacity: 1, y: 0 }}
                                     exit={{ scale: 0.95, opacity: 0, y: 20 }}
                                     style={{
-                                        width: '850px',
-                                        height: '650px',
+                                        width: '100vw',
+                                        height: '100vh',
                                         background: 'var(--color-bg-elevated)',
-                                        borderRadius: 'var(--radius-lg)',
-                                        border: '1px solid var(--color-border)',
-                                        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+                                        border: 'none',
+                                        borderRadius: 0,
+                                        boxShadow: 'none',
                                         overflow: 'hidden',
                                         display: 'flex',
                                         flexDirection: 'column'
@@ -1577,7 +1594,7 @@ const DataSourcesPanel = ({
                                     <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--color-border)', background: 'var(--color-bg-base)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                         <div>
                                             <h3 style={{ margin: 0, fontSize: '18px', fontWeight: '700', color: 'var(--color-text-base)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                                <TableProperties className="w-5 h-5 text-lime-400" />
+                                                <TableProperties className="w-5 h-5" style={{ color: 'var(--color-primary)' }} />
                                                 Configure Data Schema
                                             </h3>
                                             <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: 'var(--color-text-subdued)' }}>
@@ -1616,33 +1633,18 @@ const DataSourcesPanel = ({
                                         </button>
                                     </div>
                                 </motion.div>
-                            </div>
+                            </div>,
+                            document.body
                         )}
                     </AnimatePresence>
 
                     {/* File Explorer Modal */}
                     <AnimatePresence>
                         {showFileExplorer && (
-                            <div style={{
-                                position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                                background: 'rgba(0,0,0,0.8)', zIndex: 2000,
-                                display: 'flex', alignItems: 'center', justifyContent: 'center'
-                            }}>
-                                <motion.div
-                                    initial={{ scale: 0.9, opacity: 0 }}
-                                    animate={{ scale: 1, opacity: 1 }}
-                                    exit={{ scale: 0.9, opacity: 0 }}
-                                    style={{ width: '800px', height: '600px', background: 'var(--color-bg-elevated)', borderRadius: 'var(--radius-lg)', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
-                                >
-                                    <div style={{ padding: '16px', borderBottom: '1px solid var(--color-border)', display: 'flex', justifyContent: 'space-between' }}>
-                                        <h3>Select {activeTab === 'model' ? '3D Model' : 'Excel File'}</h3>
-                                        <button onClick={() => setShowFileExplorer(false)} className="btn-icon">×</button>
-                                    </div>
-                                    <div style={{ flex: 1, overflow: 'hidden' }}>
-                                        <FileExplorer onSelect={handleFileSelect} />
-                                    </div>
-                                </motion.div>
-                            </div>
+                            <FileExplorer
+                                onSelect={handleFileSelect}
+                                onClose={() => setShowFileExplorer(false)}
+                            />
                         )}
                     </AnimatePresence>
                 </div>
