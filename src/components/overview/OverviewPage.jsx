@@ -35,7 +35,8 @@ const OverviewPage = () => {
         // Register sidebar actions
         setBuilderCallbacks({
             onSyncToCloud: handleSyncToCloud,
-            onLoadFromCloud: handleLoadFromCloud
+            onLoadFromCloud: handleLoadFromCloud,
+            onCreateDashboard: () => setShowCreateModal(true),
         });
 
         return () => {
@@ -137,7 +138,6 @@ const OverviewPage = () => {
 
                     {/* Search & Toggle Actions */}
                     <div className="flex items-center gap-4">
-                        {/* Search Input Row */}
                         <div className="relative group min-w-[300px]">
                             <input
                                 type="text"

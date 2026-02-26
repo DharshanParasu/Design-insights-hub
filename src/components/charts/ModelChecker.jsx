@@ -414,7 +414,7 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig, 
     }
 
     return (
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: 'var(--color-bg-base)', borderRadius: '8px', overflow: 'hidden' }}>
+        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#ffffff', borderRadius: '8px', overflow: 'hidden' }}>
             {/* Header */}
             <div style={{
                 padding: '16px',

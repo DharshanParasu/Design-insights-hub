@@ -9,6 +9,7 @@ import { useTheme } from '../../context/ThemeContext';
 
 const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse, currentThematicColors }) => {
     const viewerContainer = useRef(null);
+    const viewerRef = useRef(null); // Always holds latest viewer instance for ResizeObserver
     const [viewer, setViewer] = useState(null);
     const [error, setError] = useState(null);
     const { theme } = useTheme();
@@ -39,6 +40,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
             // Use GuiViewer3D for toolbar support
             viewerInstance = new window.Autodesk.Viewing.GuiViewer3D(container);
             viewerInstance.start();
+            viewerRef.current = viewerInstance; // Store in ref immediately
             setViewer(viewerInstance);
 
             if (onViewerReady) {
@@ -46,10 +48,10 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
             }
         });
 
-        // Add ResizeObserver to handle container resizing
+        // ResizeObserver reads from ref so it always has the live viewer instance
         const resizeObserver = new ResizeObserver(() => {
-            if (viewerInstance) {
-                viewerInstance.resize();
+            if (viewerRef.current) {
+                viewerRef.current.resize();
             }
         });
         resizeObserver.observe(viewerContainer.current);
@@ -232,10 +234,8 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                     style={{
                         flex: 1,
                         minHeight: 0,
-                        borderRadius: 'var(--radius-sm)',
                         overflow: 'hidden',
                         background: 'var(--color-bg-press)',
-                        border: '1px solid var(--color-border)',
                         position: 'relative'
                     }}
                 >

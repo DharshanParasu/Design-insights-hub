@@ -53,6 +53,7 @@ const Sidebar = ({
     onExitView,
     onSyncToCloud,
     onLoadFromCloud,
+    onCreateDashboard,
 }) => {
     const [isComponentsExpanded, setIsComponentsExpanded] = useState(true);
     const location = useLocation();
@@ -183,7 +184,7 @@ const Sidebar = ({
                     {
                         title: 'QUICK ACTIONS',
                         items: [
-                            { icon: Plus, label: 'New Dashboard', path: `/project/${projectId}/dashboard/new`, highlight: true },
+                            { icon: Plus, label: 'New Dashboard', action: () => onCreateDashboard?.(), highlight: true },
                         ]
                     },
                     {
