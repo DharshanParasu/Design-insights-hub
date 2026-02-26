@@ -21,6 +21,7 @@ import {
     Trash2,
     LogOut,
     ArrowDownUp,
+    RefreshCw,
 } from 'lucide-react';
 
 const Sidebar = ({
@@ -44,6 +45,10 @@ const Sidebar = ({
     onOpenSettings,
     componentTypes = [],
     onExit,
+    // Add new view props
+    onRefresh,
+    onEditDashboard,
+    onExitView,
 }) => {
     const [isComponentsExpanded, setIsComponentsExpanded] = useState(true);
     const location = useLocation();
@@ -63,11 +68,11 @@ const Sidebar = ({
     // Detect current page type
     const projectMatch = location.pathname.match(/^\/project\/([^/]+)/);
     const projectId = projectMatch ? projectMatch[1] : null;
-    const isBuilderPage = location.pathname.includes('/dashboard/new') || location.pathname.includes('/dashboard/') && location.pathname.includes('/edit');
-    const isDashboardView = location.pathname.match(/\/dashboard\/[^/]+$/) && !location.pathname.includes('/new') && !location.pathname.includes('/edit');
+    const isBuilderPage = location.pathname.includes('/dashboard/new') || location.pathname.includes('/edit');
+    const isDashboardView = location.pathname.includes('/dashboard/view/');
 
     // Get dashboard ID for view/edit pages
-    const dashboardMatch = location.pathname.match(/\/dashboard\/([^/]+)/);
+    const dashboardMatch = location.pathname.match(/\/dashboard\/(?:edit|view)\/([^/]+)$/);
     const dashboardId = dashboardMatch ? dashboardMatch[1] : null;
 
     // Define menu items based on current page
@@ -132,15 +137,23 @@ const Sidebar = ({
                 type: 'view',
                 backAction: {
                     icon: ArrowLeft,
-                    label: 'Back to Project',
-                    path: `/project/${projectId}`
+                    label: 'Exit View',
+                    action: () => onExitView ? onExitView() : navigate(`/project/${projectId}`)
                 },
                 sections: [
                     {
-                        title: 'DASHBOARD',
+                        title: 'ACTIONS',
                         items: [
-                            { icon: Eye, label: 'View Mode', path: `/project/${projectId}/dashboard/${dashboardId}`, isActive: true },
-                            { icon: Pencil, label: 'Edit Dashboard', path: `/project/${projectId}/dashboard/${dashboardId}/edit` },
+                            {
+                                icon: RefreshCw,
+                                label: 'Refresh',
+                                action: () => onRefresh && onRefresh()
+                            },
+                            {
+                                icon: Pencil,
+                                label: 'Edit Dashboard',
+                                action: () => onEditDashboard ? onEditDashboard() : navigate(`/project/${projectId}/dashboard/edit/${dashboardId}`)
+                            },
                         ]
                     }
                 ]
@@ -438,12 +451,12 @@ const Sidebar = ({
                 </div>
             )}
 
-            {/* User Session (non-builder) */}
-            {menuConfig.type !== 'builder' && user && (
-                <div className={`rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border)] mt-4 ${isCollapsed ? 'p-2' : 'p-3'}`}>
-                    <div className="flex items-center gap-2">
-                        <div className="w-2 h-2 rounded-full" style={{ background: accentColor, boxShadow: `0 0 8px ${accentColor}60` }} />
-                        {!isCollapsed && <span className="text-xs text-[var(--color-text-muted)]">Session Active</span>}
+            {/* Session Status - Example of sticking to bottom */}
+            {(menuConfig.type !== 'builder' && menuConfig.type !== 'view') && (
+                <div className="border-t border-[var(--color-border)] p-4">
+                    <div className={`flex items-center gap-3 px-3 py-2.5 rounded-lg border border-[var(--color-border)] bg-[var(--color-bg-elevated)] ${isCollapsed ? 'justify-center' : ''}`}>
+                        <div className="w-2 h-2 rounded-full bg-indigo-500 animate-pulse"></div>
+                        {!isCollapsed && <span className="text-sm text-[var(--color-text-muted)]">Session Active</span>}
                     </div>
                 </div>
             )}

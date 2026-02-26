@@ -1,62 +1,124 @@
+# Azure DevOps CI/CD Pipeline for Design Insights Hub
+# Triggers on push to main branch
+
 trigger:
-- main
+  branches:
+    include:
+      - main
+  paths:
+    exclude:
+      - README.md
+      - docs/*
 
 variables:
-  # Azure Resource Manager connection created during pipeline setup
-  azureServiceConnectionId: 'YOUR_SERVICE_CONNECTION_ID'
-  
-  # Web App name
-  webAppName: 'YOUR_WEB_APP_NAME'
+  # ============================================
+  # IMPORTANT: Update these values before running
+  # ============================================
 
-  # Agent VM image name
+  # Service Connection: Create in Azure DevOps > Project Settings > Service Connections
+  # Use "Azure Resource Manager" with "Service principal (automatic)"
+  azureServiceConnectionId: 'Azure-Service-Connection'
+
+  # Your Azure App Service name (from Azure Portal)
+  webAppName: 'design-insights'
+
+  # Agent configuration
   vmImageName: 'windows-latest'
+  nodeVersion: '20.x'
 
 stages:
+# ==================== BUILD STAGE ====================
 - stage: Build
-  displayName: Build stage
+  displayName: '🔨 Build'
   jobs:
-  - job: Build
-    displayName: Build
+  - job: BuildJob
+    displayName: 'Build Application'
     pool:
       vmImage: $(vmImageName)
 
     steps:
+    # Install Node.js
     - task: NodeTool@0
       inputs:
-        versionSpec: '20.x'
-      displayName: 'Install Node.js'
+        versionSpec: $(nodeVersion)
+      displayName: '📦 Install Node.js $(nodeVersion)'
 
-    - script: |
-        npm install
-        npm run build
-      displayName: 'npm install and build'
+    # Cache npm dependencies for faster builds
+    - task: Cache@2
+      inputs:
+        key: 'npm | "$(Agent.OS)" | package-lock.json'
+        restoreKeys: |
+          npm | "$(Agent.OS)"
+        path: $(System.DefaultWorkingDirectory)/node_modules
+      displayName: '💾 Cache npm packages'
+
+    # Install dependencies
+    - script: npm ci
+      displayName: '📥 Install dependencies'
+
+    # Build the Vite React app
+    - script: npm run build
+      displayName: '🏗️ Build React application'
+
+    # Install production dependencies for Express server
+    - script: npm ci --omit=dev
+      displayName: '📥 Install production dependencies'
+
+    # Copy server files to dist folder
+    - task: CopyFiles@2
+      displayName: '📋 Copy server.js'
+      inputs:
+        SourceFolder: '$(System.DefaultWorkingDirectory)'
+        Contents: 'server.js'
+        TargetFolder: '$(System.DefaultWorkingDirectory)/dist'
 
     - task: CopyFiles@2
-      displayName: 'Copy web.config to dist'
+      displayName: '📋 Copy package.json'
+      inputs:
+        SourceFolder: '$(System.DefaultWorkingDirectory)'
+        Contents: 'package.json'
+        TargetFolder: '$(System.DefaultWorkingDirectory)/dist'
+
+    - task: CopyFiles@2
+      displayName: '📋 Copy web.config'
       inputs:
         SourceFolder: '$(System.DefaultWorkingDirectory)'
         Contents: 'web.config'
         TargetFolder: '$(System.DefaultWorkingDirectory)/dist'
 
+    - task: CopyFiles@2
+      displayName: '📋 Copy node_modules'
+      inputs:
+        SourceFolder: '$(System.DefaultWorkingDirectory)/node_modules'
+        Contents: '**'
+        TargetFolder: '$(System.DefaultWorkingDirectory)/dist/node_modules'
+
+    # Create deployment package
     - task: ArchiveFiles@2
-      displayName: 'Archive files'
+      displayName: '📦 Create deployment package'
       inputs:
         rootFolderOrFile: '$(System.DefaultWorkingDirectory)/dist'
         includeRootFolder: false
         archiveType: zip
-        archiveFile: $(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip
+        archiveFile: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
         replaceExistingArchive: true
 
-    - upload: $(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip
-      artifact: drop
+    # Publish artifact
+    - task: PublishBuildArtifacts@1
+      displayName: '📤 Publish artifact'
+      inputs:
+        PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
+        ArtifactName: 'drop'
+        publishLocation: 'Container'
 
+# ==================== DEPLOY STAGE ====================
 - stage: Deploy
-  displayName: Deploy stage
+  displayName: '🚀 Deploy'
   dependsOn: Build
   condition: succeeded()
   jobs:
-  - deployment: Deploy
-    displayName: Deploy
+  - deployment: DeployJob
+    displayName: 'Deploy to Azure App Service'
     environment: 'production'
     pool:
       vmImage: $(vmImageName)
@@ -65,9 +127,12 @@ stages:
         deploy:
           steps:
           - task: AzureRmWebAppDeployment@4
-            displayName: 'Azure App Service Deploy'
+            displayName: '🌐 Deploy to $(webAppName)'
             inputs:
               azureSubscription: $(azureServiceConnectionId)
-              appType: webApp
+              appType: 'webApp'
               WebAppName: $(webAppName)
               packageForLinux: '$(Pipeline.Workspace)/drop/$(Build.BuildId).zip'
+              enableCustomDeployment: true
+              DeploymentType: 'zipDeploy'
+              RemoveAdditionalFilesFlag: true

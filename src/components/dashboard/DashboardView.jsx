@@ -5,6 +5,8 @@ import GridLayout from 'react-grid-layout';
 import 'react-grid-layout/css/styles.css';
 import { useTheme } from '../../context/ThemeContext';
 import { storageService } from '../../services/storageService';
+import { createPortal } from 'react-dom';
+import { useBuilder } from '../../context/BuilderContext';
 import PieChart from '../charts/PieChart';
 import BarChart from '../charts/BarChart';
 import LineChart from '../charts/LineChart';
@@ -73,6 +75,7 @@ class ErrorBoundary extends React.Component {
 const DashboardView = () => {
     const { projectId, id } = useParams();
     const navigate = useNavigate();
+    const { setBuilderCallbacks } = useBuilder();
     const [dashboard, setDashboard] = useState(null);
     const [loading, setLoading] = useState(true);
     const [pages, setPages] = useState([]);
@@ -521,86 +524,68 @@ const DashboardView = () => {
                 className="w-full min-h-screen flex flex-col bg-[var(--color-bg-base)] p-8"
                 style={{ overflowY: 'auto' }}
             >
-                {/* Header */}
-                <div className="px-6 py-4 bg-[var(--color-bg-base)] border-b border-[var(--color-border)] flex justify-between items-center z-10 sticky top-0 transition-colors duration-200">
-                    <div className="flex items-center gap-2">
-                        <div className="text-[var(--color-text-subdued)] text-xs font-semibold uppercase tracking-widest">{projectId ? 'Project' : 'Analytical Hub'}</div>
-                        <div className="text-[var(--color-text-subdued)] text-xs">/</div>
-                        <h1 className="text-sm font-bold text-[var(--color-text-base)] m-0 tracking-tight">{dashboard.name}</h1>
-                    </div>
-                    <div className="flex gap-3 items-center">
-                        <button
-                            onClick={toggleFullScreen}
-                            className="p-2.5 bg-white/5 hover:bg-white/10 text-[var(--color-text-muted)] hover:text-white rounded-xl transition-all"
-                            title={isFullScreen ? "Exit Fullscreen" : "Fullscreen"}
-                        >
-                            {isFullScreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
-                        </button>
-                        <button
-                            onClick={refreshData}
-                            disabled={isRefreshing}
-                            className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-base)] rounded-full font-medium hover:bg-[var(--color-hover)] transition-colors flex items-center gap-2 px-5 py-2 text-sm"
-                        >
-                            {isRefreshing ? (
-                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                            ) : (
-                                <span>
-                                    <RefreshCw className="w-4 h-4" />
-                                </span>
-                            )}
-                            {isRefreshing ? 'Refreshing...' : 'Refresh Data'}
-                        </button>
+                {/* Header Mounted to Portal */}
+                {document.getElementById('builder-header-portal') && createPortal(
+                    <div className="flex-1 flex items-center justify-between w-full">
+                        {/* Dashboard Info */}
+                        <div className="flex items-center gap-2">
+                            <div className="text-[var(--color-text-subdued)] text-xs font-semibold uppercase tracking-widest">{projectId ? 'Project' : 'Analytical Hub'}</div>
+                            <div className="text-[var(--color-text-subdued)] text-xs">/</div>
+                            <h1 className="text-sm font-bold text-[var(--color-text-base)] m-0 tracking-tight">{dashboard.name}</h1>
+                        </div>
 
-                        <button
-                            onClick={() => {
-                                setCurrentSelection([]);
-                                setTimelineDate(null); // Stop 4D Timeline
-                                if (viewer) {
-                                    viewer.clearSelection();
-                                    viewer.showAll();
-                                }
-                            }}
-                            className="bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-muted)] hover:text-red-400 rounded-full font-medium hover:bg-red-400/5 transition-all flex items-center gap-2 px-4 py-2 text-xs"
-                            title="Clear all filters and selections"
-                        >
-                            <X className="w-3.5 h-3.5" />
-                            CLEAR
-                        </button>
+                        {/* Header Right Actions */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                            {/* Clear Filters Button */}
+                            <button
+                                onClick={() => {
+                                    setCurrentSelection([]);
+                                    setTimelineDate(null); // Stop 4D Timeline
+                                    if (viewer) {
+                                        viewer.clearSelection();
+                                        viewer.showAll();
+                                    }
+                                }}
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--color-border)] hover:bg-[var(--color-bg-elevated)] transition-colors text-[var(--color-text-base)] text-[12px] font-semibold"
+                                title="Clear all filters and selections"
+                            >
+                                <X className="w-3.5 h-3.5" />
+                                CLEAR
+                            </button>
 
-                        {viewer && (
-                            <div className="flex items-center gap-2 px-3 py-1.5 bg-[var(--color-bg-elevated)] rounded-full border border-[var(--color-border)]">
-                                <label className="text-xs font-bold cursor-pointer transition-colors flex items-center gap-1.5" style={{ color: globalSync ? 'var(--color-primary)' : 'var(--color-text-muted)' }}>
-                                    <span>
-                                        <RefreshCw className="w-3.5 h-3.5" />
-                                    </span>
-                                    SYNC
-                                </label>
-                                <div
-                                    onClick={() => {
-                                        setGlobalSync(!globalSync);
-                                        if (globalSync) setCurrentSelection([]);
-                                    }}
-                                    className={`w-8 h-[18px] rounded-full relative cursor-pointer transition-colors border border-[var(--color-border)] flex-shrink-0`}
-                                    style={{ background: globalSync ? 'var(--color-primary)' : 'var(--color-bg-base)' }}
+                            {/* Interaction Sync Toggle */}
+                            {viewer && (
+                                <label
+                                    className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--color-border)] cursor-pointer select-none transition-colors hover:bg-[var(--color-bg-elevated)] text-[var(--color-text-base)] text-[12px] font-semibold"
+                                    title="Sync selection across all charts"
                                 >
-                                    <div className={`w-[14px] h-[14px] bg-white rounded-full absolute top-[1px] transition-all ${globalSync ? 'left-[15px]' : 'left-[1px]'}`} />
-                                </div>
-                            </div>
-                        )}
-                        <button onClick={() => navigate(projectId ? `/project/${projectId}/dashboard/edit/${id}` : `/dashboard/edit/${id}`)} className="btn btn-secondary rounded-full flex items-center gap-2 border border-[var(--color-border)] text-[var(--color-text-base)] hover:bg-[var(--color-hover)] bg-[var(--color-bg-elevated)]">
-                            <span>
-                                <Edit2 className="w-4 h-4" />
-                            </span>
-                            Edit
-                        </button>
-                        <button onClick={() => navigate(projectId ? `/project/${projectId}` : '/projects')} className="btn btn-secondary rounded-full flex items-center gap-2 border border-[var(--color-border)] text-[var(--color-text-base)] hover:bg-[var(--color-hover)] bg-[var(--color-bg-elevated)]">
-                            <span>
-                                <LogOut className="w-4 h-4" />
-                            </span>
-                            Exit
-                        </button>
-                    </div>
-                </div>
+                                    <input
+                                        type="checkbox"
+                                        checked={globalSync}
+                                        onChange={() => {
+                                            setGlobalSync(!globalSync);
+                                            if (globalSync) setCurrentSelection([]);
+                                        }}
+                                        className="w-3.5 h-3.5 cursor-pointer rounded-sm border-[var(--color-border)] text-indigo-600 focus:ring-0"
+                                    />
+                                    <span>SYNC</span>
+                                </label>
+                            )}
+
+                            <div className="w-px h-6 bg-[var(--color-border)] mx-1" />
+
+                            {/* Full Screen Button */}
+                            <button
+                                onClick={toggleFullScreen}
+                                className="p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] hover:bg-[var(--color-bg-elevated)] transition-colors"
+                                title={isFullScreen ? "Exit Full Screen" : "Full Screen"}
+                            >
+                                {isFullScreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                            </button>
+                        </div>
+                    </div>,
+                    document.getElementById('builder-header-portal')
+                )}
 
                 {/* Page Navigation Tabs */}
                 {pages.length > 1 && (
