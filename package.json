@@ -11,6 +11,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@itwin/appui-abstract": "^5.6.2",
     "@splinetool/react-spline": "^4.1.0",
     "axios": "^1.13.5",
     "chart.js": "^4.5.1",
@@ -24,7 +25,9 @@
     "react-dom": "^19.2.0",
     "react-draggable": "^4.5.0",
     "react-grid-layout": "^2.2.2",
+    "react-redux": "^9.2.0",
     "react-router-dom": "^7.12.0",
+    "redux": "^5.0.1",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
@@ -37,6 +40,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "sass": "^1.97.3",
     "vite": "^7.2.4"
   }
 }

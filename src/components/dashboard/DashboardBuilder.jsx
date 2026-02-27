@@ -12,9 +12,13 @@ import BarChart from '../charts/BarChart';
 import LineChart from '../charts/LineChart';
 import KPICard from '../charts/KPICard';
 import DataTable from '../charts/DataTable';
-import APSViewer from '../viewer/APSViewer';
+import iTwinViewerComponent from '../viewer/iTwinViewer';
+import iTwinBrowserComponent from '../viewer/iTwinBrowser';
+import iTwinService from '../../services/iTwinService';
 
-import FileExplorer from '../viewer/FileExplorer';
+// Re-alias to PascalCase so React doesn't treat them as HTML elements
+const ITwinViewer = iTwinViewerComponent;
+const ITwinBrowser = iTwinBrowserComponent;
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
 import ModelChecker from '../charts/ModelChecker';
@@ -22,14 +26,13 @@ import ClashInspector from '../charts/ClashInspector';
 import analyticsService from '../../services/analyticsService';
 import exportUtils from '../../utils/exportUtils';
 import * as XLSX from 'xlsx';
-import apsService from '../../services/apsService';
 import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save, Disc } from 'lucide-react';
 import DataSourcesPanel from './DataSourcesPanel';
 import { useTheme } from '../../context/ThemeContext';
 import { useBuilder } from '../../context/BuilderContext';
 
 const componentTypes = [
-    { type: 'viewer', icon: Box, label: '3D Viewer', component: APSViewer, defaultSize: { w: 6, h: 4 } },
+    { type: 'viewer', icon: Box, label: '3D Viewer', component: ITwinViewer, defaultSize: { w: 6, h: 4 } },
     { type: 'filter', icon: Search, label: 'Property Filter', component: PropertyFilter, defaultSize: { w: 3, h: 4 } },
     { type: 'pie', icon: PieChartIcon, label: 'Pie Chart', component: PieChart, defaultSize: { w: 3, h: 3 } },
     { type: 'donut', icon: Disc, label: 'Donut Chart', component: DonutChart, defaultSize: { w: 3, h: 3 } },
@@ -469,29 +472,17 @@ const DashboardBuilder = () => {
         }
     }, [projectData.sources, modelLoaded]);
 
-    const handleViewerReady = (viewerInstance) => {
-        setViewer(viewerInstance);
-
-        // Listen for selection changes to update global selection state
-        try {
-            viewerInstance.addEventListener(window.Autodesk.Viewing.SELECTION_CHANGED_EVENT, (event) => {
-                if (!globalSync) return;
-
-                const selection = viewerInstance.getSelection();
-                console.log('[Dashboard] Selection changed (Sync ON):', selection);
-                setCurrentSelection(selection);
-            });
-        } catch (err) {
-            console.error("Error in viewer ready handler:", err);
-        }
+    const handleViewerReady = (viewerInfo) => {
+        // iTwin viewer is iframe-based — viewerInfo = { iTwinId, iModelId }
+        // No DOM Autodesk viewer instance; store the info for reference
+        setViewer(viewerInfo);
+        console.log('[Builder] iTwin viewer ready:', viewerInfo);
     };
 
-    const handleModelLoaded = async (viewerInstance) => {
-        console.log('[Builder] Model loaded, ready for data.');
-        setViewer(viewerInstance);
+    const handleModelLoaded = async (properties) => {
+        // properties is whatever iTwinService.getModelProperties returns
+        console.log('[Builder] iTwin model properties loaded:', properties);
         setModelLoaded(true);
-        // Automatically trigger Save & Merge on load
-        handleSaveData(viewerInstance);
     };
 
     const fetchProperties = async (viewerInstance) => {
@@ -640,11 +631,11 @@ const DashboardBuilder = () => {
             return (
                 <ComponentType
                     config={comp.config}
-                    modelUrn={projectData?.model?.urn}
+                    iTwinId={projectData?.model?.iTwinId}
+                    iModelId={projectData?.model?.iModelId}
                     modelName={projectData?.model?.name}
                     onViewerReady={handleViewerReady}
                     onModelLoaded={handleModelLoaded}
-                    currentThematicColors={currentThematicColors}
                     onRequestFileBrowse={() => {
                         setFileExplorerTarget('viewer');
                         setShowFileExplorer(true);
@@ -706,50 +697,12 @@ const DashboardBuilder = () => {
         console.log('[Builder] Starting Full Data Save & Merge...', { isForceRefresh, isDirty });
 
         try {
-            // 1. Refresh External Files (Excel) - Update projectData state first
+            // For iTwin, we no longer download files from APS.
+            // Excel data is managed locally. Just pass the existing sources through.
             const newSources = { ...projectData.sources };
-            const token = await apsService.getAccessToken();
-
-            // We need to wait for source updates before merging
-            const updatePromises = Object.entries(newSources).map(async ([key, source]) => {
-                // Optimization: Skip download if we already have data and it's not marked dirty
-                // or if we're just refreshing but URN is same and we have data.
-                if (source.fileUrn && source.type === 'excel') {
-                    const isActuallyDirty = source.isDirty || !source.data;
-
-                    if (!isActuallyDirty) {
-                        console.log(`[Builder] Skipping download for ${source.fileName} (not dirty)`);
-                        return;
-                    }
-
-                    try {
-                        const arrayBuffer = await apsService.getFileContent(source.fileUrn, token);
-                        const workbook = window.XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
-                        const firstSheetName = workbook.SheetNames[0];
-                        const worksheet = workbook.Sheets[firstSheetName];
-                        const jsonData = window.XLSX.utils.sheet_to_json(worksheet);
-                        const headers = Object.keys(jsonData[0] || {});
-                        console.log(`[Builder] Extracted Excel headers for ${source.fileName}:`, headers);
-
-                        // Update source object in place
-                        newSources[key] = {
-                            ...source,
-                            data: jsonData,
-                            headers: headers,
-                            lastUpdated: new Date().toISOString(),
-                            isDirty: false // Reset dirty flag after successful download
-                        };
-                    } catch (err) {
-                        console.error(`[Builder] Failed to refresh source ${source.fileName}:`, err);
-                    }
-                }
-            });
-
-            await Promise.all(updatePromises);
 
             // Update Local State for Project Data
             const updatedProjectData = { ...projectData, sources: newSources };
-            setProjectData(updatedProjectData);
 
             // 2. Prepare Property List for Fetching
             // If Schema exists, only ask for Included Model Properties
@@ -1881,78 +1834,39 @@ const DashboardBuilder = () => {
                         </div>
                     </div>
 
-                    {/* File Explorer Modal */}
+                    {/* iTwin Model Browser Modal */}
                     <AnimatePresence>
                         {showFileExplorer && (
-                            <FileExplorer
-                                onClose={() => setShowFileExplorer(false)}
-                                onSelect={async (selection) => {
-                                    if (fileExplorerTarget === 'viewer') {
-                                        // Handle the structure returned by FileExplorer: { project, model, modelUrn }
-                                        setProjectData(prev => ({
-                                            ...prev,
-                                            model: {
-                                                urn: selection.modelUrn,
-                                                name: selection.model.name,
-                                                projectName: selection.project.name || 'Unknown Project'
-                                            }
-                                        }));
-                                        setModelLoaded(false);
-                                        setAvailableProperties([]);
-                                        setShowFileExplorer(false);
-                                    } else {
-                                        // Target is a component (e.g. Schedule) expecting an Excel file
-                                        if (selection.model.name.endsWith('.xlsx')) {
-                                            try {
-                                                console.log('Fetching Excel file...', selection.model.name);
-                                                console.log('Target Component ID:', fileExplorerTarget);
-
-                                                // Use the raw URN (Version ID) and Project ID
-                                                const buffer = await analyticsService.apsService.getFileContent(
-                                                    selection.model.projectId,
-                                                    selection.model.urn // Version ID
-                                                );
-
-                                                const workbook = XLSX.read(buffer, { type: 'array' });
-                                                const sheetName = workbook.SheetNames[0];
-                                                const worksheet = workbook.Sheets[sheetName];
-                                                const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
-
-                                                if (jsonData && jsonData.length > 0) {
-                                                    const headers = jsonData[0];
-                                                    console.log('Excel Headers:', headers);
-
-                                                    // Update the component config
-                                                    updateComponentConfig(fileExplorerTarget, {
-                                                        excelParams: {
-                                                            fileName: selection.model.name,
-                                                            urn: selection.model.urn,
-                                                            projectId: selection.model.projectId,
-                                                            headers: headers,
-                                                            // Initialize mappings
-                                                            modelKey: '',
-                                                            excelKey: '',
-                                                            excelName: '',
-                                                            excelStart: '',
-                                                            excelEnd: ''
-                                                        }
-                                                    });
-                                                } else {
-                                                    alert('Excel file appears strictly empty or invalid.');
+                            <div style={{
+                                position: 'fixed',
+                                inset: 0,
+                                zIndex: 1000,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                background: 'rgba(0,0,0,0.5)',
+                                backdropFilter: 'blur(4px)',
+                            }}>
+                                <div style={{ width: 480, height: 580, position: 'relative', borderRadius: 12, overflow: 'hidden', boxShadow: '0 24px 48px rgba(0,0,0,0.4)' }}>
+                                    <ITwinBrowser
+                                        onClose={() => setShowFileExplorer(false)}
+                                        onModelSelect={(selection) => {
+                                            // selection = { iTwinId, iModelId, name }
+                                            setProjectData(prev => ({
+                                                ...prev,
+                                                model: {
+                                                    iTwinId: selection.iTwinId,
+                                                    iModelId: selection.iModelId,
+                                                    name: selection.name,
                                                 }
-
-                                            } catch (error) {
-                                                console.error("Error processing Excel file:", error);
-                                                alert("Failed to download or parse Excel file. See console.");
-                                            }
+                                            }));
+                                            setModelLoaded(false);
+                                            setAvailableProperties([]);
                                             setShowFileExplorer(false);
-                                        } else {
-                                            alert("Please select a valid .xlsx file.");
-                                            // Do NOT close explorer
-                                        }
-                                    }
-                                }}
-                            />
+                                        }}
+                                    />
+                                </div>
+                            </div>
                         )}
                     </AnimatePresence>
 
