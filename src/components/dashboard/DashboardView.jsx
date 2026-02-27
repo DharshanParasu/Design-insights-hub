@@ -12,11 +12,7 @@ import BarChart from '../charts/BarChart';
 import LineChart from '../charts/LineChart';
 import KPICard from '../charts/KPICard';
 import DataTable from '../charts/DataTable';
-import iTwinViewerComponent from '../viewer/iTwinViewer';
-import iTwinService from '../../services/iTwinService';
-
-// Re-alias to PascalCase so React doesn't treat it as an HTML element
-const ITwinViewer = iTwinViewerComponent;
+import APSViewer from '../viewer/APSViewer';
 
 import TreemapChart from '../charts/TreemapChart';
 import LevelsGrid from '../charts/LevelsGrid';
@@ -26,10 +22,11 @@ import ModelChecker from '../charts/ModelChecker';
 import ClashInspector from '../charts/ClashInspector';
 import exportUtils from '../../utils/exportUtils';
 import { analyticsService } from '../../services/analyticsService';
+import apsService from '../../services/apsService';
 import { RefreshCw, Zap, FileText, Edit2, LogOut, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
 
 const componentTypes = [
-    { type: 'viewer', component: ITwinViewer },
+    { type: 'viewer', component: APSViewer },
     { type: 'filter', component: PropertyFilter },
     { type: 'pie', component: PieChart },
     { type: 'bar', component: BarChart },
@@ -132,14 +129,12 @@ const DashboardView = () => {
                 // Handle both legacy (globalModel) and new (projectData.model) structures
                 const modelData = data.projectData?.model || data.globalModel;
 
-                // Normalize to ensure we have iTwin fields (with backward compat for APS modelUrn)
+                // Normalize to ensure we have modelUrn
                 if (modelData) {
+                    // Check if it's the new format (urn) or old (modelUrn)
                     const normalizedModel = {
                         ...modelData,
-                        iTwinId: modelData.iTwinId || modelData.hubId,
-                        iModelId: modelData.iModelId || modelData.accProjectId,
-                        // backward compat — keep modelUrn if present for any legacy APS data
-                        modelUrn: modelData.urn || modelData.modelUrn,
+                        modelUrn: modelData.urn || modelData.modelUrn
                     };
                     setGlobalModel(normalizedModel);
                 }
@@ -220,11 +215,20 @@ const DashboardView = () => {
         }
     };
 
-    const handleViewerReady = (viewerInfo) => {
-        // iTwin viewer is iframe-based — viewerInfo is { iTwinId, iModelId }
-        // No DOM viewer instance — chart sync happens via iTwinService events
-        console.log('[DashboardView] iTwin viewer ready:', viewerInfo);
-        setViewer(viewerInfo); // store iTwin info for reference
+    const handleViewerReady = (viewerInstance) => {
+        setViewer(viewerInstance);
+
+        // Listen for selection changes
+        try {
+            viewerInstance.addEventListener(window.Autodesk.Viewing.SELECTION_CHANGED_EVENT, (event) => {
+                // Check current sync state
+                if (!globalSync) return;
+                const selection = viewerInstance.getSelection();
+                setCurrentSelection(selection);
+            });
+        } catch (err) {
+            console.error("Error attaching viewer listener:", err);
+        }
     };
 
 
@@ -339,11 +343,11 @@ const DashboardView = () => {
             return (
                 <ComponentType
                     config={comp.config}
-                    iTwinId={globalModel?.iTwinId}
-                    iModelId={globalModel?.iModelId}
+                    modelUrn={globalModel?.modelUrn}
                     modelName={globalModel?.name}
                     onViewerReady={handleViewerReady}
                     onModelLoaded={handleModelLoaded}
+                    currentThematicColors={currentThematicColors}
                 />
             );
         }
@@ -383,15 +387,17 @@ const DashboardView = () => {
 
             // Only refresh Excel if we have a token (skipping deeply nested redundant checks for brevity, assuming similar logic to Builder)
             // Ideally we would share this "refresh sources" logic in a service, but for now we keep it inline to minimize diff risk.
-            // No longer uses apsService — iTwin data is managed by iTwinService
-            // Excel sources still use local file content if available
             if (projectData.sources) {
-                const token = await iTwinService.getAccessToken();
+                const token = await apsService.getAccessToken();
                 if (token) {
                     for (const [key, source] of Object.entries(newSources)) {
-                        if (source.data && source.type === 'excel') {
-                            // Already have data cached — keep as-is
-                            newSources[key] = { ...source, lastUpdated: new Date().toISOString() };
+                        if (source.fileUrn && source.type === 'excel') {
+                            try {
+                                const arrayBuffer = await apsService.getFileContent(source.fileUrn, token);
+                                const workbook = window.XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
+                                const jsonData = window.XLSX.utils.sheet_to_json(workbook.Sheets[workbook.SheetNames[0]]);
+                                newSources[key] = { ...source, data: jsonData, lastUpdated: new Date().toISOString() };
+                            } catch (e) { console.error('Refesh error', e); }
                         }
                     }
                 }

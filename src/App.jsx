@@ -1,5 +1,5 @@
 import { useState, useEffect, Component } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 // import { AnimatePresence } from 'framer-motion';
 import { ThemeProvider, useTheme } from './context/ThemeContext';
 import { BuilderProvider, useBuilder } from './context/BuilderContext';
@@ -9,7 +9,7 @@ import OverviewPage from './components/overview/OverviewPage';
 import ProjectsPage from './components/projects/ProjectsPage';
 import DashboardBuilder from './components/dashboard/DashboardBuilder';
 import DashboardView from './components/dashboard/DashboardView';
-import iTwinService from './services/iTwinService';
+import apsService from './services/apsService';
 
 import { Zap, LogIn, AlertCircle } from 'lucide-react';
 
@@ -110,7 +110,7 @@ function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isE
       </h1>
 
       <p className="text-gray-400 mb-10 text-lg max-w-lg leading-relaxed">
-        Visualize data-driven insights from your Bentley iTwin models.
+        Visualize data-driven insights from your Autodesk projects.
         <span className="block mt-2 text-sm font-mono" style={{ color: accent.tagline }}>Connect. Analyze. Optimize.</span>
       </p>
 
@@ -125,7 +125,7 @@ function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isE
             <span className="w-1.5 h-1.5 rounded-full" style={{ background: accent.dot }}></span> Recommended
           </div>
           <button
-            onClick={() => iTwinService.login()}
+            onClick={() => apsService.login()}
             className="btn btn-primary w-full py-4 text-lg flex items-center justify-center gap-3"
             style={{
               boxShadow: accent.btnShadow,
@@ -133,7 +133,7 @@ function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isE
             }}
           >
             <span><LogIn className="w-5 h-5" style={{ color: accent.btnColor ?? undefined }} /></span>
-            Login with Bentley IMS
+            Login with Autodesk
           </button>
         </div>
 
@@ -213,30 +213,6 @@ function SidebarWithBuilder({ user, isCollapsed, toggleCollapse }) {
   );
 }
 
-// ── Callback page: handles Bentley IMS redirect after PKCE login ───────────
-function CallbackPage({ onAuthSuccess }) {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const handle = async () => {
-      const success = await iTwinService.handleCallback();
-      if (success) {
-        const profile = await iTwinService.getUserProfile();
-        onAuthSuccess(profile || { userName: 'iTwin User', emailId: '' });
-      }
-      navigate('/', { replace: true });
-    };
-    handle();
-  }, []);
-
-  return (
-    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', flexDirection: 'column', gap: 16 }}>
-      <div style={{ fontSize: 32 }}>🔐</div>
-      <div style={{ fontSize: 14, color: 'var(--color-text-subdued)' }}>Completing sign-in…</div>
-    </div>
-  );
-}
-
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState(null);
@@ -245,28 +221,47 @@ function App() {
   const [directToken, setDirectToken] = useState('');
   const [isExpired, setIsExpired] = useState(false);
 
-  const handleAuthSuccess = (profile) => {
-    setIsAuthenticated(true);
-    setIsExpired(false);
-    setUser(profile || { userName: 'iTwin User', emailId: '' });
-  };
-
   useEffect(() => {
     const initAuth = async () => {
-      // Check for stored (non-expired) token on page load
-      if (iTwinService.accessToken) {
-        if (iTwinService.isTokenExpired()) {
-          console.log('[App] iTwin token found but expired.');
-          setIsExpired(true);
-          setDirectToken(iTwinService.accessToken);
-        } else {
+      const searchParams = new URLSearchParams(window.location.search);
+      const hashParams = new URLSearchParams(window.location.hash.substring(1));
+
+      // The backend drops the token in the URL hash instead of the search query
+      if (hashParams.has('access_token')) {
+        const success = await apsService.handleCallback();
+        if (success) {
           setIsAuthenticated(true);
-          try {
-            const profile = await iTwinService.getUserProfile();
-            setUser(profile || { userName: 'iTwin User', emailId: '' });
-          } catch (error) {
-            console.error('[App] Error fetching iTwin profile:', error);
-            setUser({ userName: 'iTwin User', emailId: '' });
+          const profile = await apsService.getUserProfile();
+          setUser(profile || { userName: "Design Team", emailId: "Workspace Member" });
+        }
+      } else if (searchParams.has('token')) {
+        const success = await apsService.setDirectToken(searchParams.get('token'));
+        if (success) {
+          setIsAuthenticated(true);
+          const profile = await apsService.getUserProfile();
+          setUser(profile || { userName: "Design Team", emailId: "Workspace Member" });
+          window.history.replaceState(null, null, '/');
+        }
+      } else {
+        if (apsService.accessToken) {
+          if (apsService.isTokenExpired()) {
+            console.log("Token found but expired.");
+            setIsExpired(true);
+            setDirectToken(apsService.accessToken);
+          } else {
+            setIsAuthenticated(true);
+            try {
+              const profile = await apsService.getUserProfile();
+              if (profile) {
+                setUser(profile);
+              } else {
+                console.warn("Failed to fetch user profile, but token is valid");
+                setUser({ userName: "User", emailId: "" });
+              }
+            } catch (error) {
+              console.error("Error fetching profile:", error);
+              setUser({ userName: "User", emailId: "" });
+            }
           }
         }
       }
@@ -280,18 +275,18 @@ function App() {
     e.preventDefault();
     if (!directToken) return;
     setIsLoading(true);
-    const success = iTwinService.setDirectToken(directToken);
+    const success = await apsService.setDirectToken(directToken);
     if (success) {
       setIsAuthenticated(true);
       setIsExpired(false);
-      const profile = await iTwinService.getUserProfile();
-      setUser(profile || { userName: 'iTwin User', emailId: '' });
+      const profile = await apsService.getUserProfile();
+      setUser(profile || { userName: "Design Team", emailId: "Workspace Member" });
     }
     setIsLoading(false);
   };
 
   const handleClearToken = () => {
-    iTwinService.clearToken();
+    apsService.clearToken();
     setIsAuthenticated(false);
     setIsExpired(false);
     setDirectToken('');
@@ -320,43 +315,37 @@ function App() {
                 <Header
                   user={user}
                   isAuthenticated={isAuthenticated}
-                  onLogin={() => iTwinService.login()}
-                  onLogout={() => iTwinService.logout()}
+                  onLogin={() => apsService.login()}
+                  onLogout={() => apsService.logout()}
                 />
 
 
 
                 <main className="flex-1 overflow-auto bg-[var(--color-bg-base)] relative">
-                  <Routes>
-                    {/* Bentley IMS PKCE callback — always accessible */}
-                    <Route path="/callback" element={<CallbackPage onAuthSuccess={handleAuthSuccess} />} />
+                  {!isAuthenticated ? (
+                    <LoginScreen
+                      directToken={directToken}
+                      setDirectToken={setDirectToken}
+                      handleDirectTokenSubmit={handleDirectTokenSubmit}
+                      isExpired={isExpired}
+                      handleClearToken={handleClearToken}
+                    />
+                  ) : (
+                    <Routes>
+                      <Route path="/" element={<Navigate to="/projects" replace />} />
+                      <Route path="/projects" element={<ProjectsPage />} />
+                      <Route path="/project/:projectId" element={<OverviewPage />} />
+                      <Route path="/project/:projectId/dashboard/new" element={<DashboardBuilder />} />
+                      <Route path="/project/:projectId/dashboard/edit/:id" element={<DashboardBuilder />} />
+                      <Route path="/project/:projectId/dashboard/view/:id" element={<DashboardView />} />
 
-                    <Route path="/*" element={
-                      !isAuthenticated ? (
-                        <LoginScreen
-                          directToken={directToken}
-                          setDirectToken={setDirectToken}
-                          handleDirectTokenSubmit={handleDirectTokenSubmit}
-                          isExpired={isExpired}
-                          handleClearToken={handleClearToken}
-                        />
-                      ) : (
-                        <Routes>
-                          <Route path="/" element={<Navigate to="/projects" replace />} />
-                          <Route path="/projects" element={<ProjectsPage />} />
-                          <Route path="/project/:projectId" element={<OverviewPage />} />
-                          <Route path="/project/:projectId/dashboard/new" element={<DashboardBuilder />} />
-                          <Route path="/project/:projectId/dashboard/edit/:id" element={<DashboardBuilder />} />
-                          <Route path="/project/:projectId/dashboard/view/:id" element={<DashboardView />} />
-                          {/* Legacy Routes */}
-                          <Route path="/overview" element={<Navigate to="/projects" replace />} />
-                          <Route path="/dashboard/new" element={<DashboardBuilder />} />
-                          <Route path="/dashboard/edit/:id" element={<DashboardBuilder />} />
-                          <Route path="/dashboard/view/:id" element={<DashboardView />} />
-                        </Routes>
-                      )
-                    } />
-                  </Routes>
+                      {/* Legacy Routes */}
+                      <Route path="/overview" element={<Navigate to="/projects" replace />} />
+                      <Route path="/dashboard/new" element={<DashboardBuilder />} />
+                      <Route path="/dashboard/edit/:id" element={<DashboardBuilder />} />
+                      <Route path="/dashboard/view/:id" element={<DashboardView />} />
+                    </Routes>
+                  )}
                 </main>
               </div>
             </div>

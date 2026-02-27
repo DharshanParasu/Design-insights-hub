@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import { storageService } from '../../services/storageService';
-import iTwinService from '../../services/iTwinService';
+import apsService from '../../services/apsService';
 import { Plus, X, Trash2, ArrowRight, Box, Search, LayoutGrid, List, ChevronDown } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
@@ -79,14 +79,15 @@ const ProjectsPage = () => {
 
     const [projects, setProjects] = useState([]);
     const [isCreating, setIsCreating] = useState(false);
-    const [isLoadingITwin, setIsLoadingITwin] = useState(false);
+    const [isLoadingAPS, setIsLoadingAPS] = useState(false);
     const [searchQuery, setSearchQuery] = useState('');
     const [viewMode, setViewMode] = useState('list'); // 'list' | 'tile'
 
     // Form State
-    const [iTwins, setITwins] = useState([]);
-    const [selectedITwinId, setSelectedITwinId] = useState('');
-    const [projectName, setProjectName] = useState('');
+    const [hubs, setHubs] = useState([]);
+    const [accProjects, setAccProjects] = useState([]);
+    const [selectedHub, setSelectedHub] = useState('');
+    const [selectedAccProject, setSelectedAccProject] = useState('');
 
     useEffect(() => {
         storageService.createSampleDashboards();
@@ -100,30 +101,49 @@ const ProjectsPage = () => {
 
     const handleStartCreate = async () => {
         setIsCreating(true);
-        setIsLoadingITwin(true);
+        setIsLoadingAPS(true);
         try {
-            const data = await iTwinService.getITwins();
-            setITwins(data);
+            const hubsData = await apsService.getHubs();
+            setHubs(hubsData);
         } catch (error) {
-            console.error('Failed to fetch iTwins', error);
+            console.error("Failed to fetch hubs", error);
         } finally {
-            setIsLoadingITwin(false);
+            setIsLoadingAPS(false);
+        }
+    };
+
+    const handleHubChange = async (e) => {
+        const hubId = e.target.value;
+        setSelectedHub(hubId);
+        setSelectedAccProject('');
+        setAccProjects([]);
+
+        if (hubId) {
+            setIsLoadingAPS(true);
+            try {
+                const projectsData = await apsService.getProjects(hubId);
+                setAccProjects(projectsData);
+            } catch (error) {
+                console.error("Failed to fetch projects", error);
+            } finally {
+                setIsLoadingAPS(false);
+            }
         }
     };
 
     const handleCreateProject = async (e) => {
         e.preventDefault();
-        if (!selectedITwinId) return;
+        if (!selectedHub || !selectedAccProject) return;
 
-        const iTwin = iTwins.find(t => t.id === selectedITwinId);
-        const name = projectName.trim() || iTwin?.displayName || iTwin?.name || selectedITwinId;
+        const hub = hubs.find(h => h.id === selectedHub);
+        const accProject = accProjects.find(p => p.id === selectedAccProject);
 
         const newProject = {
             id: crypto.randomUUID(),
-            name,
-            iTwinId: selectedITwinId,
-            hubName: 'Bentley iTwin',
-            accProjectId: selectedITwinId, // reuse field for compatibility
+            name: accProject.attributes.name,
+            hubId: selectedHub,
+            hubName: hub.attributes.name,
+            accProjectId: selectedAccProject,
         };
 
         storageService.saveProject(newProject);
@@ -133,9 +153,9 @@ const ProjectsPage = () => {
     };
 
     const resetForm = () => {
-        setSelectedITwinId('');
-        setProjectName('');
-        setITwins([]);
+        setSelectedHub('');
+        setSelectedAccProject('');
+        setAccProjects([]);
     };
 
     const handleDeleteProject = (e, id) => {
@@ -244,24 +264,24 @@ const ProjectsPage = () => {
                             <form onSubmit={handleCreateProject} className="max-w-xl">
                                 <div className="space-y-8">
                                     <div className="flex flex-col gap-3">
-                                        <label className="block text-sm font-medium text-[var(--color-text-muted)]">Select iTwin Project</label>
+                                        <label className="block text-sm font-medium text-[var(--color-text-muted)]">Select Hub</label>
                                         <CustomSelect
-                                            value={selectedITwinId}
-                                            onChange={(val) => setSelectedITwinId(val)}
-                                            options={iTwins.map(t => ({ value: t.id, label: t.displayName || t.name || t.id }))}
-                                            placeholder={isLoadingITwin ? 'Loading iTwins…' : 'Select an iTwin…'}
-                                            disabled={isLoadingITwin}
+                                            value={selectedHub}
+                                            onChange={(val) => handleHubChange({ target: { value: val } })}
+                                            options={hubs.map(h => ({ value: h.id, label: h.attributes.name }))}
+                                            placeholder="Select a Hub..."
+                                            disabled={isLoadingAPS}
                                         />
                                     </div>
 
                                     <div className="flex flex-col gap-3">
-                                        <label className="block text-sm font-medium text-[var(--color-text-muted)]">Custom Name (optional)</label>
-                                        <input
-                                            type="text"
-                                            placeholder="Override project display name…"
-                                            value={projectName}
-                                            onChange={(e) => setProjectName(e.target.value)}
-                                            className="w-full px-4 py-3 rounded-xl border border-[var(--color-border)] text-[var(--color-text-base)] bg-[var(--color-bg-elevated)] placeholder-[var(--color-text-muted)] focus:outline-none transition-all"
+                                        <label className="block text-sm font-medium text-[var(--color-text-muted)]">Select Project</label>
+                                        <CustomSelect
+                                            value={selectedAccProject}
+                                            onChange={(val) => setSelectedAccProject(val)}
+                                            options={accProjects.map(p => ({ value: p.id, label: p.attributes.name }))}
+                                            placeholder="Select a Project..."
+                                            disabled={!selectedHub || isLoadingAPS}
                                         />
                                     </div>
 
@@ -270,11 +290,11 @@ const ProjectsPage = () => {
                                             whileHover={{ scale: 1.05 }}
                                             whileTap={{ scale: 0.95 }}
                                             type="submit"
-                                            disabled={!selectedITwinId}
+                                            disabled={!selectedAccProject}
                                             className="btn btn-primary"
                                             style={{ boxShadow: `0 0 25px ${accentRgba}` }}
                                         >
-                                            Add Project
+                                            Create Project
                                         </motion.button>
                                         <motion.button
                                             whileHover={{ scale: 1.05 }}

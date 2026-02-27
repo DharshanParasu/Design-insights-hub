@@ -5,9 +5,12 @@
   <meta charset="UTF-8" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>iTwin Design Insights Hub - Analytics Platform</title>
+  <title>Design Insights Hub - Dashboard Analytics Platform</title>
 
-  <!-- iTwin viewer is npm-based — no CDN scripts needed -->
+  <!-- APS Viewer SDK -->
+  <link rel="stylesheet" href="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/style.min.css"
+    type="text/css">
+  <script src="https://developer.api.autodesk.com/modelderivative/v2/viewers/7.*/viewer3D.min.js"></script>
 
   <!-- VoltFlow Premium Design System -->
   <!-- Tailwind CSS -->
@@ -96,10 +99,6 @@
       min-height: 100vh;
       display: flex;
       flex-direction: column;
-    }
-    /* Spinner animation used by iTwinViewer + iTwinBrowser */
-    @keyframes itwin-spin {
-      to { transform: rotate(360deg); }
     }
   </style>
 </head>

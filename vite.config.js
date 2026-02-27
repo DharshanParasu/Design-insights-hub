@@ -6,16 +6,6 @@ export default defineConfig({
   plugins: [
     react()
   ],
-  define: {
-    // iTwin.js core packages rely on process.env being defined
-    "process.env": {},
-  },
-  resolve: {
-    alias: [
-      // iTwin packages often use legacy ~ prefix for scss imports
-      { find: /^~(?=@itwin)/, replacement: "" },
-    ],
-  },
   server: {
     port: 3000,
     https: false,
@@ -27,13 +17,9 @@ export default defineConfig({
       }
     }
   },
-  optimizeDeps: {
-    // Exclude heavy iTwin packages from pre-bundling as they handle their own workers
-    exclude: ['@itwin/core-frontend', '@itwin/core-common']
-  },
   build: {
     sourcemap: false,
-    chunkSizeWarningLimit: 2000,
+    chunkSizeWarningLimit: 1600,
     outDir: 'dist'
   }
 })
