@@ -6,6 +6,8 @@ import GridLayout from 'react-grid-layout';
 import Draggable from 'react-draggable';
 import 'react-grid-layout/css/styles.css';
 import { storageService } from '../../services/storageService';
+import { compileFormula, executeFormula } from '../../utils/formulaCompiler';
+import { FORMULA_FUNCTIONS } from '../../utils/formulaFunctions';
 import PieChart from '../charts/PieChart';
 import DonutChart from '../charts/DonutChart';
 import BarChart from '../charts/BarChart';
@@ -123,6 +125,9 @@ const DashboardBuilder = () => {
     };
 
     const [projectData, setProjectData] = useState({ model: null, sources: {} });
+    // Always keep a ref to the latest projectData to avoid stale closures in async functions
+    const projectDataRef = useRef(projectData);
+    useEffect(() => { projectDataRef.current = projectData; }, [projectData]);
     const [showFileExplorer, setShowFileExplorer] = useState(false);
     const [fileExplorerTarget, setFileExplorerTarget] = useState('viewer');
 
@@ -747,8 +752,11 @@ const DashboardBuilder = () => {
 
             await Promise.all(updatePromises);
 
-            // Update Local State for Project Data
-            const updatedProjectData = { ...projectData, sources: newSources };
+            // Update Local State for Project Data.
+            // Use the ref to get the LATEST projectData (avoids stale closure overwriting
+            // newly added calculations that were saved between this function's start and now).
+            const latestProjectData = projectDataRef.current;
+            const updatedProjectData = { ...latestProjectData, sources: newSources };
             setProjectData(updatedProjectData);
 
             // 2. Prepare Property List for Fetching
@@ -844,6 +852,44 @@ const DashboardBuilder = () => {
 
                 setMasterData(results);
 
+                // ─── Apply Calculations ───────────────────────────────────────
+                // After data sync, compute calculated columns for each row so
+                // charts can use them just like any real property.
+                const latestCalcs = projectDataRef.current?.calculations;
+                if (latestCalcs && latestCalcs.length > 0 && results.length > 0) {
+                    console.log('[Builder] Applying', latestCalcs.length, 'calculation(s) to masterData...');
+                    const resultsWithCalcs = results.map(row => {
+                        const enrichedRow = { ...row };
+                        latestCalcs.forEach(calc => {
+                            try {
+                                const compiled = compileFormula(calc.formula, FORMULA_FUNCTIONS);
+                                if (!compiled.errors || compiled.errors.length === 0) {
+                                    // Build context from the row values
+                                    const context = {};
+                                    compiled.references.forEach(ref => {
+                                        const val = row[ref];
+                                        if (val === undefined || val === null) {
+                                            context[ref] = null;
+                                        } else if (typeof val === 'string') {
+                                            const num = parseFloat(val);
+                                            context[ref] = isNaN(num) ? val : num;
+                                        } else {
+                                            context[ref] = val;
+                                        }
+                                    });
+                                    enrichedRow[calc.name] = executeFormula(compiled, context, FORMULA_FUNCTIONS);
+                                }
+                            } catch (err) {
+                                console.warn(`[Builder] Calculation "${calc.name}" failed on row:`, err.message);
+                                enrichedRow[calc.name] = null;
+                            }
+                        });
+                        return enrichedRow;
+                    });
+                    setMasterData(resultsWithCalcs);
+                }
+                // ─────────────────────────────────────────────────────────────
+
                 // Update statuses from stats
                 Object.keys(finalSources).forEach(key => {
                     if (key === 'model') {
@@ -882,11 +928,22 @@ const DashboardBuilder = () => {
             setProjectData(prev => ({
                 ...prev,
                 sources: finalSources,
-                isDirty: false // Reset global project dirty flag (used for calcs)
+                isDirty: false, // Reset global project dirty flag (used for calcs)
+                // IMPORTANT: calculations and all other fields are preserved from prev
             }));
 
             // 5. Re-fetch Property List for UI (ensure new virtual props are discovered)
             await fetchProperties(targetViewer);
+
+            // 6. Merge calculated column names into availableProperties so they show in chart dropdowns
+            const calcsAfterSync = projectDataRef.current?.calculations;
+            if (calcsAfterSync && calcsAfterSync.length > 0) {
+                const calcNames = calcsAfterSync.map(c => c.name);
+                setAvailableProperties(prev => {
+                    const merged = new Set([...prev, ...calcNames]);
+                    return Array.from(merged).sort();
+                });
+            }
 
         } catch (error) {
             console.error('[Builder] Error during Save & Merge:', error);

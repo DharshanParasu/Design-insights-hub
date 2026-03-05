@@ -1,4 +1,6 @@
 import apsService from './apsService';
+import { compileFormula, executeFormula } from '../utils/formulaCompiler.js';
+import { FORMULA_FUNCTIONS } from '../utils/formulaFunctions.js';
 
 /**
  * Analytics Service for extracting and aggregating data from the APS Viewer
@@ -738,37 +740,92 @@ class AnalyticsService {
                 if (projectData.calculations && projectData.calculations.length > 0) {
                     console.log(`[Analytics] Processing ${projectData.calculations.length} calculated columns...`);
 
-                    masterData.forEach(item => {
-                        projectData.calculations.forEach(calc => {
+                    const calculationErrors = [];
+
+                    // Phase 1: Compile formulas (once, not per row)
+                    const compiledCalculations = projectData.calculations.map(calc => {
+                        try {
+                            const compiled = compileFormula(calc.formula, FORMULA_FUNCTIONS);
+                            if (compiled.errors && compiled.errors.length > 0) {
+                                calculationErrors.push({
+                                    calculation: calc.name,
+                                    errors: compiled.errors
+                                });
+                                return { ...calc, compiled: null, hasError: true };
+                            }
+                            return { ...calc, compiled, hasError: false };
+                        } catch (err) {
+                            calculationErrors.push({
+                                calculation: calc.name,
+                                error: `Compilation failed: ${err.message}`
+                            });
+                            return { ...calc, compiled: null, hasError: true };
+                        }
+                    });
+
+                    // Phase 2: Execute on each row
+                    let errorCount = 0;
+                    masterData.forEach((item, rowIndex) => {
+                        compiledCalculations.forEach(calc => {
+                            if (calc.hasError || !calc.compiled) {
+                                item[calc.name] = null;
+                                return;
+                            }
+
                             try {
-                                // Replace [ColumnName] with actual values
-                                let formula = calc.formula;
-                                const columnRefs = formula.match(/\[(.*?)\]/g);
+                                // Build execution context
+                                const context = {};
+                                calc.compiled.references.forEach(propName => {
+                                    let val = item[propName];
 
-                                if (columnRefs) {
-                                    columnRefs.forEach(ref => {
-                                        const colName = ref.replace('[', '').replace(']', '');
-                                        const val = parseFloat(item[colName] || 0);
-                                        formula = formula.replace(ref, isNaN(val) ? 0 : val);
-                                    });
-                                }
+                                    // Preserve null/undefined (don't convert to 0)
+                                    if (val === undefined || val === null) {
+                                        context[propName] = null;
+                                    } else if (typeof val === 'string') {
+                                        const numVal = parseFloat(val);
+                                        context[propName] = isNaN(numVal) ? val : numVal;
+                                    } else {
+                                        context[propName] = val;
+                                    }
+                                });
 
-                                // Safe evaluation using Function constructor
-                                // Only allow basic math characters to prevent injection
-                                if (/^[\d+\-*/().\s]+$/.test(formula)) {
-                                    // eslint-disable-next-line no-new-func
-                                    const result = new Function('return ' + formula)();
-                                    item[calc.name] = parseFloat(result.toFixed(2)); // Round to 2 decimals
+                                // Execute formula
+                                const result = executeFormula(calc.compiled, context, FORMULA_FUNCTIONS);
+
+                                // Validate result
+                                if (result === null || result === undefined) {
+                                    item[calc.name] = null;
+                                } else if (typeof result === 'number') {
+                                    if (isNaN(result) || !isFinite(result)) {
+                                        item[calc.name] = null;
+                                        if (errorCount < 5) {
+                                            console.warn(`[Analytics] ${calc.name} row ${rowIndex}: Invalid result (NaN/Infinity)`);
+                                            errorCount++;
+                                        }
+                                    } else {
+                                        item[calc.name] = parseFloat(result.toFixed(2));
+                                    }
                                 } else {
-                                    item[calc.name] = null; // Invalid characters
-                                    // console.warn(`[Analytics] Invalid characters in formula for ${calc.name}: ${calc.formula}`);
+                                    // Support string results
+                                    item[calc.name] = result;
                                 }
                             } catch (err) {
-                                item[calc.name] = null; // Error in calculation
-                                // console.error(`[Analytics] Calc Error ${calc.name}:`, err);
+                                item[calc.name] = null;
+                                if (errorCount < 5) {
+                                    console.error(`[Analytics] ${calc.name} row ${rowIndex}:`, err.message);
+                                    errorCount++;
+                                }
                             }
                         });
                     });
+
+                    // Log summary
+                    if (calculationErrors.length > 0) {
+                        console.error('[Analytics] Calculation compilation errors:', calculationErrors);
+                    }
+                    if (errorCount > 0) {
+                        console.warn(`[Analytics] ${errorCount} row calculation errors (showing first 5)`);
+                    }
                 }
 
                 // Log Match Results

@@ -10,9 +10,11 @@ import {
     Box, Calendar, DollarSign, Leaf, Calculator, Eye, AlertTriangle, CheckSquare,
     Database, Save, X, Info, Trash2, Plus, RefreshCw, Inbox, FileSpreadsheet, Search,
     CheckCircle2, XCircle, TableProperties, FileUp, Library, Ghost, Download, Layers,
-    ChevronDown, Square
+    ChevronDown, Square, Edit2
 } from 'lucide-react';
 import SchemaTable from './SchemaTable';
+import FormulaBuilder from './FormulaBuilder';
+import { validateFormula } from '../../utils/formulaValidator';
 
 const TABS = [
     { id: 'cat-data', label: 'Data Management', isCategory: true },
@@ -375,6 +377,10 @@ const DataSourcesPanel = ({
     forceOpen = false,
     onClose
 }) => {
+    // Debug: Log when projectData.calculations changes
+    useEffect(() => {
+        console.log('[DataSourcesPanel] projectData.calculations updated:', projectData?.calculations);
+    }, [projectData?.calculations]);
     const { theme } = useTheme();
     const [activeTab, setActiveTab] = useState('model');
     const [showFileExplorer, setShowFileExplorer] = useState(false);
@@ -385,6 +391,13 @@ const DataSourcesPanel = ({
     const [pendingSchema, setPendingSchema] = useState(null);
     const [pendingSourceData, setPendingSourceData] = useState(null);
     const [pendingModelScan, setPendingModelScan] = useState(false); // Track if we're waiting for model to load
+
+    // Calculation formula builder state
+    const [newCalcName, setNewCalcName] = useState('');
+    const [newFormulaState, setNewFormulaState] = useState('');
+    const [newFormulaValidation, setNewFormulaValidation] = useState(null);
+    const [calcErrorMessage, setCalcErrorMessage] = useState('');
+    const [editingCalcIndex, setEditingCalcIndex] = useState(null);
 
     // Use props if available, otherwise local state
     // const availableProperties = propProperties || localProperties;
@@ -887,7 +900,8 @@ const DataSourcesPanel = ({
                                 </div>
                                 <div style={{ fontSize: '11px', color: '#bfdbfe' }}>
                                     Define new properties using mathematical formulas based on existing data.
-                                    <br />Supported: <code>+ - * / ( )</code> and numbers. Use <code>[PropertyName]</code> to reference columns.
+                                    <br />Supported functions: ROUND, IF, MIN, MAX, ABS, CONCAT, and more. Use <code>[PropertyName]</code> to reference columns.
+                                    <br /><strong>Important:</strong> After adding a calculation, click "SYNC & SAVE CHANGES" at the top to apply it to your data and make it available in charts.
                                 </div>
                             </div>
 
@@ -898,85 +912,242 @@ const DataSourcesPanel = ({
                                         No calculations defined yet.
                                     </div>
                                 )}
-                                {(projectData.calculations || []).map((calc, idx) => (
-                                    <div key={idx} style={{ background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', padding: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <div>
-                                            <div style={{ fontWeight: '600', fontSize: '12px', color: 'var(--color-text-base)' }}>{calc.name}</div>
-                                            <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#a78bfa' }}>= {calc.formula}</div>
+                                {(projectData.calculations || []).map((calc, idx) => {
+                                    const validation = availableProperties && availableProperties.length > 0
+                                        ? validateFormula(calc.formula, availableProperties, masterData?.slice(0, 3))
+                                        : null;
+
+                                    return (
+                                        <div key={`${calc.name}-${idx}`} style={{ background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', padding: '12px' }}>
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
+                                                <div style={{ flex: 1 }}>
+                                                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                                                        <span style={{ fontWeight: '600', fontSize: '12px', color: 'var(--color-text-base)' }}>
+                                                            {calc.name}
+                                                        </span>
+                                                        {validation && (
+                                                            validation.isValid ? (
+                                                                <CheckCircle2 size={12} color="#10b981" />
+                                                            ) : (
+                                                                <XCircle size={12} color="#ef4444" />
+                                                            )
+                                                        )}
+                                                    </div>
+                                                    <div style={{ fontFamily: 'monospace', fontSize: '11px', color: '#a78bfa' }}>
+                                                        = {calc.formula}
+                                                    </div>
+                                                    {validation && !validation.isValid && validation.errors.length > 0 && (
+                                                        <div style={{ fontSize: '10px', color: '#ef4444', marginTop: '4px' }}>
+                                                            {validation.errors[0].message}
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <div style={{ display: 'flex', gap: '4px' }}>
+                                                    <button
+                                                        onClick={() => {
+                                                            setEditingCalcIndex(idx);
+                                                            setNewCalcName(calc.name);
+                                                            setNewFormulaState(calc.formula);
+                                                            setCalcErrorMessage('');
+                                                            setNewFormulaValidation(null); // Reset validation when editing
+                                                        }}
+                                                        className="btn-icon"
+                                                        style={{ color: '#3b82f6' }}
+                                                        title="Edit Calculation"
+                                                    >
+                                                        <Edit2 className="w-4 h-4" />
+                                                    </button>
+                                                    <button
+                                                        onClick={() => {
+                                                            const newCalcs = projectData.calculations.filter((_, i) => i !== idx);
+                                                            onUpdateProjectData({ ...projectData, calculations: newCalcs, isDirty: true });
+                                                        }}
+                                                        className="btn-icon"
+                                                        style={{ color: '#ef4444' }}
+                                                        title="Delete Calculation"
+                                                    >
+                                                        <Trash2 className="w-4 h-4" />
+                                                    </button>
+                                                </div>
+                                            </div>
                                         </div>
-                                        <button
-                                            onClick={() => {
-                                                const newCalcs = projectData.calculations.filter((_, i) => i !== idx);
-                                                onUpdateProjectData({ ...projectData, calculations: newCalcs, isDirty: true });
-                                            }}
-                                            className="btn-icon"
-                                            style={{ color: '#ef4444' }}
-                                            title="Delete Calculation"
-                                        >
-                                            <Trash2 className="w-4 h-4" />
-                                        </button>
-                                    </div>
-                                ))}
+                                    );
+                                })}
                             </div>
 
-                            {/* Add New Calculation Form */}
-                            <div style={{ borderTop: '1px solid var(--color-border)', paddingTop: '16px' }}>
+                            {/* Add/Edit Calculation Form */}
+                            <div key={`calc-form-${editingCalcIndex}-${projectData.calculations?.length || 0}`} style={{ borderTop: '1px solid var(--color-border)', paddingTop: '16px' }}>
                                 <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-base)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                                    <Plus className="w-4 h-4" /> Add New Calculation
+                                    <Plus className="w-4 h-4" />
+                                    {editingCalcIndex !== null ? 'Edit Calculation' : 'Add New Calculation'}
                                 </div>
-                                <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '12px', marginBottom: '12px' }}>
-                                    <div>
-                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>COLUMN NAME</label>
-                                        <input
-                                            type="text"
-                                            placeholder="e.g. Total Cost"
-                                            id="new-calc-name"
-                                            style={{ width: '100%', padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontSize: '12px' }}
-                                        />
-                                    </div>
-                                    <div>
-                                        <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>FORMULA</label>
-                                        <div style={{ display: 'flex', gap: '8px' }}>
-                                            <input
-                                                type="text"
-                                                placeholder="e.g. [Volume] * 100"
-                                                id="new-calc-formula"
-                                                style={{ flex: 1, padding: '8px', background: 'var(--color-bg-base)', border: '1px solid var(--color-border)', borderRadius: '4px', color: 'var(--color-text-base)', fontFamily: 'monospace', fontSize: '12px' }}
-                                            />
-                                            {/* Helper for Fields could go here */}
-                                        </div>
-                                    </div>
+
+                                {/* Column Name Input */}
+                                <div style={{ marginBottom: '12px' }}>
+                                    <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>
+                                        COLUMN NAME
+                                    </label>
+                                    <input
+                                        key={`calc-name-${editingCalcIndex}-${projectData.calculations?.length || 0}`}
+                                        type="text"
+                                        placeholder="e.g. Total Cost"
+                                        value={newCalcName}
+                                        onChange={(e) => setNewCalcName(e.target.value)}
+                                        style={{
+                                            width: '100%',
+                                            padding: '8px',
+                                            background: 'var(--color-bg-base)',
+                                            border: '1px solid var(--color-border)',
+                                            borderRadius: '4px',
+                                            color: 'var(--color-text-base)',
+                                            fontSize: '12px'
+                                        }}
+                                    />
                                 </div>
-                                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+
+                                {/* Formula Builder */}
+                                <div style={{ marginBottom: '12px' }}>
+                                    <label style={{ fontSize: '10px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>
+                                        FORMULA
+                                    </label>
+                                    <FormulaBuilder
+                                        formula={newFormulaState}
+                                        onFormulaChange={setNewFormulaState}
+                                        availableProperties={availableProperties || []}
+                                        masterData={masterData}
+                                        onValidationChange={setNewFormulaValidation}
+                                    />
+                                </div>
+
+                                {/* Error/Success Message */}
+                                {calcErrorMessage && (
+                                    <div style={{
+                                        padding: '8px 12px',
+                                        background: calcErrorMessage.startsWith('✓') ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                                        border: calcErrorMessage.startsWith('✓') ? '1px solid #10b981' : '1px solid #ef4444',
+                                        borderRadius: '4px',
+                                        color: calcErrorMessage.startsWith('✓') ? '#10b981' : '#ef4444',
+                                        fontSize: '11px',
+                                        marginBottom: '12px'
+                                    }}>
+                                        {calcErrorMessage}
+                                    </div>
+                                )}
+
+                                {/* Action Buttons */}
+                                <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                                    {editingCalcIndex !== null && (
+                                        <button
+                                            className="btn"
+                                            onClick={() => {
+                                                setEditingCalcIndex(null);
+                                                setNewCalcName('');
+                                                setNewFormulaState('');
+                                                setNewFormulaValidation(null);
+                                                setCalcErrorMessage('');
+                                            }}
+                                        >
+                                            Cancel
+                                        </button>
+                                    )}
                                     <button
                                         className="btn btn-secondary"
                                         onClick={() => {
-                                            const nameInput = document.getElementById('new-calc-name');
-                                            const formulaInput = document.getElementById('new-calc-formula');
-                                            const name = nameInput.value.trim();
-                                            const formula = formulaInput.value.trim();
+                                            console.log('[DataSourcesPanel] Add Calculation clicked');
+                                            console.log('[DataSourcesPanel] newCalcName:', newCalcName);
+                                            console.log('[DataSourcesPanel] newFormulaState:', newFormulaState);
+                                            console.log('[DataSourcesPanel] availableProperties:', availableProperties);
 
-                                            if (!name || !formula) {
-                                                alert("Please provide both a name and a formula.");
+                                            // Validate inputs
+                                            if (!newCalcName || !newFormulaState) {
+                                                console.log('[DataSourcesPanel] Missing name or formula');
+                                                setCalcErrorMessage('Please provide both a name and a formula.');
                                                 return;
                                             }
 
-                                            // Simple validation
-                                            if (projectData.calculations && projectData.calculations.some(c => c.name === name)) {
-                                                alert("A calculation with this name already exists.");
+                                            // Always validate the formula before saving
+                                            const validationResult = validateFormula(
+                                                newFormulaState,
+                                                availableProperties || [],
+                                                null
+                                            );
+
+                                            console.log('[DataSourcesPanel] Validation result:', validationResult);
+
+                                            if (!validationResult.isValid) {
+                                                console.log('[DataSourcesPanel] Validation failed:', validationResult.errors);
+                                                setCalcErrorMessage(`Formula error: ${validationResult.errors[0]?.message || 'Invalid formula'}`);
+                                                setNewFormulaValidation(validationResult);
                                                 return;
                                             }
 
-                                            const newCalc = { name, formula };
-                                            const currentCalcs = projectData.calculations || [];
-                                            onUpdateProjectData({ ...projectData, calculations: [...currentCalcs, newCalc], isDirty: true });
+                                            // Check for duplicate names (except when editing the same one)
+                                            const isDuplicate = projectData.calculations?.some((c, i) =>
+                                                c.name === newCalcName && i !== editingCalcIndex
+                                            );
+                                            if (isDuplicate) {
+                                                console.log('[DataSourcesPanel] Duplicate name detected');
+                                                setCalcErrorMessage('A calculation with this name already exists.');
+                                                return;
+                                            }
 
-                                            // Clear inputs
-                                            nameInput.value = '';
-                                            formulaInput.value = '';
+                                            // Create or update calculation
+                                            const newCalc = {
+                                                name: newCalcName.trim(),
+                                                formula: newFormulaState.trim(),
+                                                version: 2,
+                                                createdAt: editingCalcIndex !== null
+                                                    ? (projectData.calculations[editingCalcIndex]?.createdAt || new Date().toISOString())
+                                                    : new Date().toISOString(),
+                                                updatedAt: new Date().toISOString()
+                                            };
+
+                                            console.log('[DataSourcesPanel] Creating calculation:', newCalc);
+
+                                            let updatedCalcs;
+                                            if (editingCalcIndex !== null) {
+                                                // Update existing - create completely new array
+                                                updatedCalcs = projectData.calculations.map((calc, i) =>
+                                                    i === editingCalcIndex ? newCalc : calc
+                                                );
+                                            } else {
+                                                // Add new
+                                                updatedCalcs = [...(projectData.calculations || []), newCalc];
+                                            }
+
+                                            console.log('[DataSourcesPanel] Updated calculations array:', updatedCalcs);
+
+                                            onUpdateProjectData({
+                                                ...projectData,
+                                                calculations: updatedCalcs,
+                                                isDirty: true
+                                            });
+
+                                            console.log('[DataSourcesPanel] Project data updated, triggering refresh...');
+
+                                            // Show success message
+                                            setCalcErrorMessage('✓ Calculation saved! Refreshing data...');
+
+                                            // Clear form
+                                            setNewCalcName('');
+                                            setNewFormulaState('');
+                                            setNewFormulaValidation(null);
+                                            setEditingCalcIndex(null);
+
+                                            // Trigger data refresh to apply calculations and make them available in charts
+                                            // Use setTimeout to ensure state update completes first
+                                            setTimeout(() => {
+                                                if (onRefreshAll) {
+                                                    onRefreshAll(true);
+                                                }
+                                                // Clear success message after refresh starts
+                                                setTimeout(() => {
+                                                    setCalcErrorMessage('');
+                                                }, 2000);
+                                            }, 100);
                                         }}
                                     >
-                                        Add Calculation
+                                        {editingCalcIndex !== null ? 'Update Calculation' : 'Add Calculation'}
                                     </button>
                                 </div>
                             </div>
