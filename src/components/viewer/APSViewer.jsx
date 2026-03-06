@@ -12,6 +12,9 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
     const viewerRef = useRef(null); // Always holds latest viewer instance for ResizeObserver
     const [viewer, setViewer] = useState(null);
     const [error, setError] = useState(null);
+    const [availableViews, setAvailableViews] = useState([]);
+    const [currentDoc, setCurrentDoc] = useState(null);
+    const [selectedViewGuid, setSelectedViewGuid] = useState('');
     const { theme } = useTheme();
     const { title = '3D Model Viewer' } = config;
 
@@ -84,7 +87,23 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
         window.Autodesk.Viewing.Document.load(
             documentId,
             (doc) => {
-                const defaultModel = doc.getRoot().getDefaultGeometry();
+                setCurrentDoc(doc);
+                // Find all geometry (2d and 3d views)
+                const geometryItems = doc.getRoot().search({ type: 'geometry' });
+                setAvailableViews(geometryItems || []);
+
+                // Find all 3D viewables
+                const geometryItems3d = doc.getRoot().search({ type: 'geometry', role: '3d' });
+
+                // Prefer 3D geometry if available, otherwise fallback to default
+                const defaultModel = (geometryItems3d && geometryItems3d.length > 0)
+                    ? geometryItems3d[0]
+                    : doc.getRoot().getDefaultGeometry();
+
+                if (defaultModel) {
+                    setSelectedViewGuid(defaultModel.guid());
+                }
+
                 viewer.loadDocumentNode(doc, defaultModel);
                 setError(null);
             },
@@ -102,6 +121,17 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
     const handleModelSelect = (selection) => {
         setSelectedModel(selection);
         setError(null);
+    };
+
+    const handleViewChange = (e) => {
+        const guid = e.target.value;
+        setSelectedViewGuid(guid);
+        if (currentDoc && viewer) {
+            const viewNode = availableViews.find(v => v.guid() === guid);
+            if (viewNode) {
+                viewer.loadDocumentNode(currentDoc, viewNode);
+            }
+        }
     };
 
     /**
@@ -200,6 +230,28 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                     </div>
 
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                        {availableViews.length > 1 && (
+                            <select
+                                value={selectedViewGuid}
+                                onChange={handleViewChange}
+                                style={{
+                                    background: 'var(--color-bg-base)',
+                                    color: 'var(--color-text-base)',
+                                    border: '1px solid var(--color-border)',
+                                    borderRadius: 'var(--radius-sm)',
+                                    padding: '4px 8px',
+                                    fontSize: '12px',
+                                    outline: 'none',
+                                    cursor: 'pointer'
+                                }}
+                            >
+                                {availableViews.map((view, idx) => (
+                                    <option key={view.guid()} value={view.guid()}>
+                                        {view.data.name || `View ${idx + 1}`} ({view.data.role || '2d'})
+                                    </option>
+                                ))}
+                            </select>
+                        )}
                         {!error && viewer && (
                             <>
                                 <Eye
