@@ -7,12 +7,12 @@ export default defineConfig({
     react()
   ],
   server: {
-    port: 3000,
+    port: 3004,
     https: false,
     strictPort: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:8080',
+        target: 'http://127.0.0.1:8081',
         changeOrigin: true
       }
     }

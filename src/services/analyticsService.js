@@ -1,6 +1,7 @@
 import apsService from './apsService';
 import { compileFormula, executeFormula } from '../utils/formulaCompiler.js';
 import { FORMULA_FUNCTIONS } from '../utils/formulaFunctions.js';
+import multiModelService from './multiModelService';
 
 /**
  * Analytics Service for extracting and aggregating data from the APS Viewer
@@ -60,12 +61,18 @@ class AnalyticsService {
      * 4. Direct Element Sampling - Ultimate fallback
      */
     async getModelPropertyNames(viewer) {
-        if (!viewer || !viewer.model) {
-            console.warn('[Analytics] Discovery failed: No viewer or model.');
+        if (!viewer) {
+            console.warn('[Analytics] Discovery failed: No viewer provided.');
             return [];
         }
 
-        const urn = viewer.model.getData().urn;
+        const model = viewer.model || (viewer.getAllModels && viewer.getAllModels()[0]);
+        if (!model) {
+            console.warn('[Analytics] Discovery failed: No model found in viewer.');
+            return [];
+        }
+
+        const urn = model.getData().urn;
         if (this.propertyCache.has(urn)) {
             console.log('[Analytics] Returning cached property names.');
             return this.propertyCache.get(urn);
@@ -94,16 +101,18 @@ class AnalyticsService {
         }
 
         // Layer 2 & 3: Race or Sequential Fallback
-        console.log('[Analytics] Layer 2: Starting PDB Scan...');
-        const pdbProps = await this.fetchPropertiesFromPDB(viewer, 45000);
+        console.log('[Analytics] Layer 2: Starting PDB Scan (90s timeout)...');
+        const pdbProps = await this.fetchPropertiesFromPDB(viewer, 90000);
         if (pdbProps && pdbProps.length > 0) {
+            console.log(`[Analytics] Success: PDB Scan found ${pdbProps.length} props`);
             this.propertyCache.set(urn, pdbProps);
             return pdbProps;
         }
 
-        console.log('[Analytics] Layer 3: PDB failed, trying Deep Scan fallback...');
+        console.log('[Analytics] Layer 3: PDB failed or timed out, trying Deep Scan fallback...');
         const deepProps = await this.fetchPropertiesDeepScan(viewer);
         if (deepProps && deepProps.length > 0) {
+            console.log(`[Analytics] Success: Deep Scan found ${deepProps.length} props`);
             this.propertyCache.set(urn, deepProps);
             return deepProps;
         }
@@ -662,26 +671,21 @@ class AnalyticsService {
      * @returns {Promise<Array>} Array of unified data objects for each object in the model.
      */
     async getAllData(viewer, projectData, modelPropertyNames = null) {
-        return new Promise((resolve) => {
-            if (!viewer || !viewer.model) return resolve({ results: [], sourceStats: {}, error: 'Viewer or Model not ready' });
+        return new Promise(async (resolve) => {
+            if (!viewer) return resolve({ results: [], sourceStats: {}, error: 'Viewer not ready' });
 
-            console.log('[Analytics] Starting Master Data Fetch...');
-            const instanceTree = viewer.model.getInstanceTree();
-            if (!instanceTree) return resolve({ results: [], sourceStats: {}, error: 'Model instance tree not available' });
+            console.log('[Analytics] Starting Master Data Fetch across all models...');
+            
+            // 1. Fetch Properties for All Nodes across all Models via MultiModelService
+            const propsToFetch = (modelPropertyNames && modelPropertyNames.length > 0) ? modelPropertyNames : null;
+            const masterModelData = await multiModelService.extractAllModelData(viewer, propsToFetch);
 
-            // 1. Get all Leaf Node DBIDs
-            const allDbIds = [];
-            instanceTree.enumNodeChildren(instanceTree.getRootId(), (dbId) => {
-                if (instanceTree.getChildCount(dbId) === 0) {
-                    allDbIds.push(dbId);
-                }
-            }, true);
-
-            if (allDbIds.length === 0) return resolve({ results: [], sourceStats: {}, error: 'No elements found in model' });
-            console.log(`[Analytics] Found ${allDbIds.length} elements. Fetching properties...`);
+            if (!masterModelData || masterModelData.length === 0) {
+                return resolve({ results: [], sourceStats: {}, error: 'No elements found in models' });
+            }
+            console.log(`[Analytics] Extracted ${masterModelData.length} elements across models.`);
 
             // 2. Prepare External Data Indices
-            const externalIndices = {};
             const sourceConfigs = [];
 
             if (projectData && projectData.sources) {
@@ -703,22 +707,10 @@ class AnalyticsService {
                 });
             }
 
-            // 3. Fetch Properties for All Nodes
-            // If modelPropertyNames is null/empty, we fetch ALL properties (pass null).
-            // If explicit list provided, we only fetch those.
-            const propsToFetch = (modelPropertyNames && modelPropertyNames.length > 0) ? modelPropertyNames : null;
+            // 3. Process Extracted Data & Merge External
+            const masterData = [];
 
-            viewer.model.getBulkProperties(allDbIds, propsToFetch, (results) => {
-                const masterData = [];
-
-                results.forEach(res => {
-                    const dataObject = { dbId: res.dbId, name: res.name };
-
-                    // Map Model Properties
-                    res.properties.forEach(p => {
-                        // Store by DisplayName (e.g. "Category", "Material")
-                        dataObject[p.displayName] = p.displayValue;
-                    });
+            masterModelData.forEach(dataObject => {
 
                     // (Removed) Inject Audit Results (Virtual Properties)
 
@@ -860,11 +852,6 @@ class AnalyticsService {
                     sourceStats: sourceStats,
                     error: null
                 });
-
-            }, (err) => {
-                console.error('[Analytics] Failed to fetch bulk properties:', err);
-                resolve({ results: [], sourceStats: {}, error: 'APS Bulk Property Fetch Error: ' + (err?.message || err || 'Unknown error') });
-            });
         });
     }
 
@@ -878,7 +865,7 @@ class AnalyticsService {
         let targetData = masterData;
         if (scopeDbIds && scopeDbIds.length > 0) {
             const scopeSet = new Set(scopeDbIds);
-            targetData = masterData.filter(d => scopeSet.has(d.dbId));
+            targetData = masterData.filter(d => scopeSet.has(d._modelDbId));
         }
 
         targetData.forEach(item => {
@@ -922,7 +909,7 @@ class AnalyticsService {
                 if (!aggregation[value]) {
                     aggregation[value] = { dbIds: [], sum: 0, count: 0 };
                 }
-                aggregation[value].dbIds.push(item.dbId);
+                aggregation[value].dbIds.push(item._modelDbId);
                 aggregation[value].count++;
 
                 if (sumProperty) {

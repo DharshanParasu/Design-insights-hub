@@ -7,7 +7,7 @@ import analyticsService from '../../services/analyticsService';
 import { useTheme } from '../../context/ThemeContext';
 
 import {
-    Box, Calendar, DollarSign, Leaf, Calculator, Eye, AlertTriangle, CheckSquare,
+    Box, Calendar, DollarSign, Leaf, Calculator, Eye, EyeOff, AlertTriangle, CheckSquare,
     Database, Save, X, Info, Trash2, Plus, RefreshCw, Inbox, FileSpreadsheet, Search,
     CheckCircle2, XCircle, TableProperties, FileUp, Library, Ghost, Download, Layers,
     ChevronDown, Square, Edit2
@@ -520,8 +520,9 @@ const DataSourcesPanel = ({
     // AUTO-SCAN LOGIC: Trigger scan when model is loaded if pending
     useEffect(() => {
         if (pendingModelScan && modelLoaded && viewer) {
-            console.log("Model loaded! Triggering auto-scan...");
-            setPendingModelScan(false);
+            console.log("[DataSourcesPanel] Model loaded! Triggering auto-scan...");
+            // We don't clear pendingModelScan here yet, fetchProperties will clear it when done
+            // to ensure the spinner stays until data is actually ready
             fetchProperties();
         }
     }, [modelLoaded, pendingModelScan, viewer]);
@@ -532,11 +533,15 @@ const DataSourcesPanel = ({
         if (!viewer) {
             if (!hasViewerComponent) {
                 alert("⚠️ scanning requires a 3D Viewer.\n\nPlease add a '3D Viewer' component to your dashboard from the palette on the left.");
+                setIsLoading(false);
+                setPendingModelScan(false);
             } else {
-                alert("⏳ Model is initializing...\n\nPlease wait a moment for the 3D Viewer to fully load the model, then try scanning again.");
+                console.warn("[DataSourcesPanel] fetchProperties called but viewer not ready.");
+                // Don't alert here, the useEffect will retry when viewer is ready
             }
             return;
         }
+
         setIsLoading(true);
         try {
             const props = await analyticsService.getModelPropertyNames(viewer);
@@ -552,30 +557,40 @@ const DataSourcesPanel = ({
                 alert("No properties found in the model. Please ensure the model is fully loaded.");
             }
         } catch (err) {
-            console.error("Error fetching props:", err);
-            alert("Failed to fetch properties from the model.");
+            console.error("[DataSourcesPanel] Scan failed:", err);
+            alert("Failed to scan model properties: " + err.message);
         } finally {
             setIsLoading(false);
+            setPendingModelScan(false);
+            if (isRefreshing && typeof onRefreshAll === 'function') {
+                // If we were in a refresh cycle, don't clear refreshing yet - handleSaveData does it
+            }
         }
     };
 
     const handleFileSelect = async (selection) => {
         if (activeTab === 'model') {
-            // Update Global Model
+            // Handle potential array from multiSelect
+            const selections = Array.isArray(selection) ? selection : [selection];
+            
+            const newModels = selections.map(s => ({
+                urn: s.modelUrn,
+                name: s.model.name,
+                projectName: s.project.name
+            }));
+
+            // Update Global Models
             onUpdateProjectData({
                 ...projectData,
-                model: {
-                    urn: selection.modelUrn, // Use the proper URN from Explorer
-                    name: selection.model.name,
-                    projectName: selection.project.name
-                }
+                models: [...(projectData.models || []), ...newModels]
             });
+            
             // Only show loading state if we have a viewer to load it into
             if (hasViewerComponent) {
                 setPendingModelScan(true);
                 setIsLoading(true); // Show loading state while waiting
             } else {
-                alert("Model Linked!\n\nPlease add a '3D Viewer' component to the dashboard to view and scan this model.");
+                alert("Models Linked!\n\nPlease add a '3D Viewer' component to the dashboard to view and scan these models.");
             }
         } else {
             // Handle External Data Sources (Excel)
@@ -1522,27 +1537,61 @@ const DataSourcesPanel = ({
                     ) : activeTab === 'model' ? (
                         <div>
                             <div style={{ marginBottom: '16px' }}>
-                                <label style={{ fontSize: '11px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>CURRENT MODEL</label>
-                                {projectData.model ? (
-                                    <div style={{ padding: '12px', background: 'rgba(74, 222, 128, 0.1)', border: '1px solid rgba(74, 222, 128, 0.2)', borderRadius: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <span style={{ fontSize: '18px' }}><Box className={`w-6 h-6 ${theme === 'light' ? 'text-green-600' : 'text-green-400'}`} /></span>
-                                        <div>
-                                            <div style={{ fontSize: '13px', fontWeight: '600', color: theme === 'light' ? '#16a34a' : '#4ade80' }}>{projectData.model.name}</div>
-                                            <div style={{ fontSize: '11px', color: 'var(--color-text-subdued)' }}>{projectData.model.projectName}</div>
+                                <label style={{ fontSize: '11px', color: 'var(--color-text-subdued)', display: 'block', marginBottom: '4px' }}>LOADED MODELS</label>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                                    {(projectData.models || (projectData.model ? [projectData.model] : [])).map((m, idx) => (
+                                        <div key={m.urn + idx} style={{ 
+                                            padding: '10px 12px', 
+                                            background: m.hidden ? 'rgba(107, 114, 128, 0.05)' : 'rgba(74, 222, 128, 0.05)', 
+                                            border: '1px solid var(--color-border)', 
+                                            borderRadius: '6px', 
+                                            display: 'flex', 
+                                            alignItems: 'center', 
+                                            gap: '10px',
+                                            opacity: m.hidden ? 0.6 : 1,
+                                            transition: 'all 0.2s ease'
+                                        }}>
+                                            <Box className={`w-5 h-5 ${m.hidden ? 'text-gray-500' : 'text-green-400'}`} />
+                                            <div style={{ flex: 1, overflow: 'hidden' }}>
+                                                <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--color-text-base)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                                                    {m.name || 'Untitled Model'}
+                                                </div>
+                                                <div style={{ fontSize: '10px', color: 'var(--color-text-subdued)' }}>{m.projectName}</div>
+                                            </div>
+                                            <button
+                                                onClick={() => {
+                                                    const currentModels = projectData.models || (projectData.model ? [projectData.model] : []);
+                                                    const newModels = currentModels.map((mod, i) => 
+                                                        i === idx ? { ...mod, hidden: !mod.hidden } : mod
+                                                    );
+                                                    onUpdateProjectData({ 
+                                                        ...projectData, 
+                                                        models: newModels,
+                                                        model: newModels[0] || null, // Keeping legacy .model in sync
+                                                        isDirty: true 
+                                                    });
+                                                }}
+                                                className="btn-icon"
+                                                title={m.hidden ? "Show Model" : "Hide Model"}
+                                                style={{ padding: '6px', borderRadius: '4px', background: 'transparent' }}
+                                            >
+                                                {m.hidden ? <EyeOff className="w-4 h-4 text-gray-500" /> : <Eye className="w-4 h-4 text-primary" style={{ color: 'var(--color-primary)' }} />}
+                                            </button>
                                         </div>
-                                    </div>
-                                ) : (
-                                    <div style={{ padding: '20px', textAlign: 'center', border: '1px dashed var(--color-border)', borderRadius: '4px', color: 'var(--color-text-subdued)' }}>
-                                        No model linked.
-                                    </div>
-                                )}
+                                    ))}
+                                    {(!projectData.models && !projectData.model) && (
+                                        <div style={{ padding: '20px', textAlign: 'center', border: '1px dashed var(--color-border)', borderRadius: '4px', color: 'var(--color-text-subdued)', fontSize: '12px' }}>
+                                            No models linked.
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                             <button
                                 onClick={() => setShowFileExplorer(true)}
                                 className="btn btn-primary"
                                 style={{ width: '100%', marginBottom: '20px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}
                             >
-                                {projectData.model ? <><RefreshCw className="w-4 h-4" /> Switch Model</> : <><Plus className="w-4 h-4" /> Select Model</>}
+                                {(projectData.models?.length > 0 || projectData.model) ? <><Plus className="w-4 h-4" /> Add Model</> : <><Plus className="w-4 h-4" /> Select Model</>}
                             </button>
 
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', borderTop: '1px solid var(--color-border)', paddingTop: '16px' }}>
@@ -1813,6 +1862,7 @@ const DataSourcesPanel = ({
                     <AnimatePresence>
                         {showFileExplorer && (
                             <FileExplorer
+                                multiSelect={activeTab === 'model'}
                                 onSelect={handleFileSelect}
                                 onClose={() => setShowFileExplorer(false)}
                             />

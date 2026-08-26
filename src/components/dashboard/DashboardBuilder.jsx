@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, Component } from 'react';
+import { useState, useEffect, useMemo, useRef, Component } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -15,6 +15,7 @@ import LineChart from '../charts/LineChart';
 import KPICard from '../charts/KPICard';
 import DataTable from '../charts/DataTable';
 import APSViewer from '../viewer/APSViewer';
+import multiModelService from '../../services/multiModelService';
 
 import FileExplorer from '../viewer/FileExplorer';
 import PropertyFilter from './PropertyFilter';
@@ -104,6 +105,16 @@ const DashboardBuilder = () => {
     const [isDirty, setIsDirty] = useState(false);
     const [showExitConfirm, setShowExitConfirm] = useState(false);
 
+    const [projectData, setProjectData] = useState({ models: [], sources: {} });
+    // Always keep a ref to the latest projectData to avoid stale closures in async functions
+    const projectDataRef = useRef(projectData);
+    useEffect(() => { projectDataRef.current = projectData; }, [projectData]);
+
+    // Memoize modelUrns to prevent infinite re-render loops in APSViewer
+    const modelUrns = useMemo(() => {
+        return projectData?.models?.map(m => m.urn) || [];
+    }, [projectData?.models]);
+
     // Derived: current page's components and layout (with null safety)
     const safePages = pages || [];
     const activePage = safePages.find(p => p.id === activePageId) || safePages[0];
@@ -124,10 +135,6 @@ const DashboardBuilder = () => {
         ));
     };
 
-    const [projectData, setProjectData] = useState({ model: null, sources: {} });
-    // Always keep a ref to the latest projectData to avoid stale closures in async functions
-    const projectDataRef = useRef(projectData);
-    useEffect(() => { projectDataRef.current = projectData; }, [projectData]);
     const [showFileExplorer, setShowFileExplorer] = useState(false);
     const [fileExplorerTarget, setFileExplorerTarget] = useState('viewer');
 
@@ -178,8 +185,11 @@ const DashboardBuilder = () => {
                     setPages(loadedPages);
                     setActivePageId(dashboard.activePageId || loadedPages[0]?.id);
                     // Sanitize projectData to ensure all required fields exist
+                    const existingModel = dashboard.projectData?.model || dashboard.globalModel;
+                    const defaultModels = dashboard.projectData?.models || (existingModel ? [existingModel] : []);
+                    
                     const sanitizedProjectData = {
-                        model: dashboard.projectData?.model || dashboard.globalModel || null,
+                        models: defaultModels,
                         sources: dashboard.projectData?.sources || {},
                         calculations: dashboard.projectData?.calculations || [],
                         validationRules: dashboard.projectData?.validationRules || [],
@@ -479,12 +489,20 @@ const DashboardBuilder = () => {
 
         // Listen for selection changes to update global selection state
         try {
-            viewerInstance.addEventListener(window.Autodesk.Viewing.SELECTION_CHANGED_EVENT, (event) => {
+            viewerInstance.addEventListener(window.Autodesk.Viewing.AGGREGATE_SELECTION_CHANGED_EVENT, (event) => {
                 if (!globalSync) return;
 
-                const selection = viewerInstance.getSelection();
-                console.log('[Dashboard] Selection changed (Sync ON):', selection);
-                setCurrentSelection(selection);
+                const selection = viewerInstance.getAggregateSelection();
+                console.log('[DashboardBuilder] Aggregate Selection changed (Sync ON):', selection);
+                
+                let compositeIds = [];
+                selection.forEach(sel => {
+                     const modelUrn = sel.model.getSeedUrn() || sel.model.myData?.urn;
+                     sel.selection.forEach(dbId => {
+                         compositeIds.push(`${modelUrn}-${dbId}`);
+                     });
+                });
+                setCurrentSelection(compositeIds);
             });
         } catch (err) {
             console.error("Error in viewer ready handler:", err);
@@ -584,21 +602,15 @@ const DashboardBuilder = () => {
     const handleChartDataClick = (dbIds, colorHex) => {
         try {
             if (viewer && dbIds && dbIds.length > 0) {
-                viewer.clearThemingColors();
                 if (colorHex) {
-                    const vec4 = hexToVector4(colorHex);
-                    if (vec4) {
-                        dbIds.forEach(id => viewer.setThemingColor(id, vec4));
-                    }
+                    multiModelService.applyThemingColors(viewer, { [colorHex]: dbIds });
+                } else {
+                    viewer.clearThemingColors();
                 }
-                viewer.select(dbIds);
-                viewer.isolate(dbIds);
-                viewer.fitToView(dbIds);
+                multiModelService.applySelection(viewer, dbIds, true, true);
             } else if (viewer) {
                 viewer.clearThemingColors();
-                viewer.isolate(0);
-                viewer.select([]);
-                viewer.navigation.setRequestHomeView(true);
+                multiModelService.applySelection(viewer, []);
             }
         } catch (err) {
             console.error("Error handling chart click:", err);
@@ -615,8 +627,8 @@ const DashboardBuilder = () => {
                 return;
             }
 
-            viewer.clearThemingColors();
             const newThematicColors = {};
+            const colorMapWithCompositeIds = {};
 
             Object.keys(aggregation).forEach((label, idx) => {
                 const dbIds = aggregation[label].dbIds || aggregation[label];
@@ -625,10 +637,12 @@ const DashboardBuilder = () => {
                     if (!newThematicColors[colorHex]) newThematicColors[colorHex] = [];
                     newThematicColors[colorHex].push(...dbIds);
 
-                    const vec4 = hexToVector4(colorHex);
-                    if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
+                    if (!colorMapWithCompositeIds[colorHex]) colorMapWithCompositeIds[colorHex] = [];
+                    colorMapWithCompositeIds[colorHex].push(...dbIds);
                 }
             });
+
+            multiModelService.applyThemingColors(viewer, colorMapWithCompositeIds);
             setCurrentThematicColors(newThematicColors);
         } catch (err) {
             console.error("Error setting thematic colors:", err);
@@ -645,8 +659,8 @@ const DashboardBuilder = () => {
             return (
                 <ComponentType
                     config={comp.config}
-                    modelUrn={projectData?.model?.urn}
-                    modelName={projectData?.model?.name}
+                    modelUrns={modelUrns}
+                    projectData={projectData}
                     onViewerReady={handleViewerReady}
                     onModelLoaded={handleModelLoaded}
                     currentThematicColors={currentThematicColors}
@@ -1942,18 +1956,24 @@ const DashboardBuilder = () => {
                     <AnimatePresence>
                         {showFileExplorer && (
                             <FileExplorer
+                                multiSelect={fileExplorerTarget === 'viewer'}
                                 onClose={() => setShowFileExplorer(false)}
                                 onSelect={async (selection) => {
                                     if (fileExplorerTarget === 'viewer') {
-                                        // Handle the structure returned by FileExplorer: { project, model, modelUrn }
+                                        // Handle potential array from multiSelect
+                                        const selections = Array.isArray(selection) ? selection : [selection];
+                                        
+                                        const newModels = selections.map(s => ({
+                                            urn: s.modelUrn,
+                                            name: s.model.name,
+                                            projectName: s.project.name || 'Unknown Project'
+                                        }));
+
                                         setProjectData(prev => ({
                                             ...prev,
-                                            model: {
-                                                urn: selection.modelUrn,
-                                                name: selection.model.name,
-                                                projectName: selection.project.name || 'Unknown Project'
-                                            }
+                                            models: [...(prev.models || []), ...newModels]
                                         }));
+                                        
                                         setModelLoaded(false);
                                         setAvailableProperties([]);
                                         setShowFileExplorer(false);

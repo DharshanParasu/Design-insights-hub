@@ -16,12 +16,13 @@ import {
 } from 'lucide-react';
 import apsService from '../../services/apsService';
 
-const FileExplorer = ({ onSelect, onClose }) => {
+const FileExplorer = ({ onSelect, onClose, multiSelect = false }) => {
     const [path, setPath] = useState([{ id: 'root', name: 'Hubs', type: 'root' }]);
     const [items, setItems] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState(null);
     const [searchQuery, setSearchQuery] = useState('');
+    const [selectedItems, setSelectedItems] = useState([]);
 
     const currentPathItem = useMemo(() => path[path.length - 1], [path]);
 
@@ -119,11 +120,29 @@ const FileExplorer = ({ onSelect, onClose }) => {
                 urn = btoa(urn).replace(/=/g, '');
             }
 
-            onSelect({
-                project: { name: path[path.length - 1].name, type: 'project' },
+            const selection = {
+                project: { name: path[path.length - 1].name, id: path[path.length - 1].id, type: 'project' },
                 model: item,
                 modelUrn: urn
-            });
+            };
+
+            if (multiSelect) {
+                const isAlreadySelected = selectedItems.some(s => s.model.id === item.id);
+                if (isAlreadySelected) {
+                    setSelectedItems(selectedItems.filter(s => s.model.id !== item.id));
+                } else {
+                    setSelectedItems([...selectedItems, selection]);
+                }
+            } else {
+                onSelect(selection);
+                onClose();
+            }
+        }
+    };
+
+    const handleConfirm = () => {
+        if (selectedItems.length > 0) {
+            onSelect(selectedItems); // Passing an array of selections
             onClose();
         }
     };
@@ -170,7 +189,9 @@ const FileExplorer = ({ onSelect, onClose }) => {
                 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <FolderOpen className="w-5 h-5 text-[var(--color-primary)]" />
-                        <h2 style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>Select Model</h2>
+                        <h2 style={{ fontSize: '1.1rem', fontWeight: 'bold' }}>
+                            {multiSelect ? 'Select Multiple Models' : 'Select Model'}
+                        </h2>
                     </div>
                     <button onClick={onClose} className="btn-icon" style={{ color: 'var(--color-text-base)' }}>
                         <X className="w-5 h-5" />
@@ -209,6 +230,22 @@ const FileExplorer = ({ onSelect, onClose }) => {
                         <div style={{ padding: '8px 12px', fontSize: '0.75rem', color: 'var(--color-text-subdued)', opacity: 0.7 }}>
                             PATH: {breadcrumbs}
                         </div>
+
+                        {multiSelect && selectedItems.length > 0 && (
+                            <div style={{ padding: '12px', borderTop: '1px solid var(--color-border)', flex: 1, overflowY: 'auto' }}>
+                                <div style={{ fontSize: '0.7rem', fontWeight: '700', color: 'var(--color-text-subdued)', textTransform: 'uppercase', marginBottom: '8px' }}>
+                                    Selected ({selectedItems.length})
+                                </div>
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                    {selectedItems.map(s => (
+                                        <div key={s.model.id} style={{ fontSize: '0.8rem', padding: '4px 8px', background: 'var(--color-hover)', borderRadius: '4px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{s.model.name}</span>
+                                            <X className="w-3 h-3 cursor-pointer opacity-50 hover:opacity-100" onClick={() => setSelectedItems(selectedItems.filter(item => item.model.id !== s.model.id))} />
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     {/* Content Area */}
@@ -271,61 +308,84 @@ const FileExplorer = ({ onSelect, onClose }) => {
                                     exit={{ opacity: 0 }}
                                     style={{ display: 'flex', flexDirection: 'column' }}
                                 >
-                                    {filteredItems.length > 0 ? filteredItems.map((item) => (
-                                        <motion.div
-                                            key={item.id}
-                                            whileHover={{ background: 'var(--color-hover)' }}
-                                            onClick={() => handleItemClick(item)}
-                                            style={{
-                                                padding: '12px 20px',
-                                                cursor: 'pointer',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '16px',
-                                                borderBottom: '1px solid var(--color-border)',
-                                                transition: 'background 0.2s'
-                                            }}
-                                        >
-                                            <div style={{
-                                                width: '32px',
-                                                height: '32px',
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                justifyContent: 'center',
-                                                color: 'var(--color-primary)'
-                                            }}>
-                                                {item.type === 'hub' && <Building2 className="w-6 h-6" />}
-                                                {item.type === 'project' && <HardHat className="w-6 h-6" />}
-                                                {item.type === 'folder' && <Folder className="w-6 h-6" />}
-                                                {item.type === 'file' && <FileText className="w-6 h-6" />}
-                                            </div>
-                                            <div style={{ flex: 1, minWidth: 0 }}>
+                                    {filteredItems.length > 0 ? filteredItems.map((item) => {
+                                        const isSelected = multiSelect && selectedItems.some(s => s.model.id === item.id);
+
+                                        return (
+                                            <motion.div
+                                                key={item.id}
+                                                whileHover={{ background: 'var(--color-hover)' }}
+                                                onClick={() => handleItemClick(item)}
+                                                style={{
+                                                    padding: '12px 20px',
+                                                    cursor: 'pointer',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    gap: '16px',
+                                                    borderBottom: '1px solid var(--color-border)',
+                                                    transition: 'background 0.2s',
+                                                    background: isSelected ? 'rgba(var(--color-primary-rgb), 0.1)' : 'transparent'
+                                                }}
+                                            >
                                                 <div style={{
-                                                    fontSize: '0.9rem',
-                                                    fontWeight: '500',
-                                                    overflow: 'hidden',
-                                                    textOverflow: 'ellipsis',
-                                                    whiteSpace: 'nowrap'
+                                                    width: '32px',
+                                                    height: '32px',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent: 'center',
+                                                    color: 'var(--color-primary)'
                                                 }}>
-                                                    {item.name}
+                                                    {item.type === 'hub' && <Building2 className="w-6 h-6" />}
+                                                    {item.type === 'project' && <HardHat className="w-6 h-6" />}
+                                                    {item.type === 'folder' && <Folder className="w-6 h-6" />}
+                                                    {item.type === 'file' && <FileText className="w-6 h-6" />}
                                                 </div>
-                                                <div style={{ fontSize: '0.75rem', color: 'var(--color-text-subdued)', display: 'flex', gap: '8px' }}>
-                                                    <span style={{ textTransform: 'uppercase' }}>{item.type}</span>
-                                                    {item.type === 'file' && (
-                                                        <>
-                                                            <span>•</span>
-                                                            <span>{item.size}</span>
-                                                            <span>•</span>
-                                                            <span>{item.version}</span>
-                                                        </>
+                                                <div style={{ flex: 1, minWidth: 0 }}>
+                                                    <div style={{
+                                                        fontSize: '0.9rem',
+                                                        fontWeight: '500',
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                        whiteSpace: 'nowrap',
+                                                        color: isSelected ? 'var(--color-primary)' : 'var(--color-text-base)'
+                                                    }}>
+                                                        {item.name}
+                                                    </div>
+                                                    <div style={{ fontSize: '0.75rem', color: 'var(--color-text-subdued)', display: 'flex', gap: '8px' }}>
+                                                        <span style={{ textTransform: 'uppercase' }}>{item.type}</span>
+                                                        {item.type === 'file' && (
+                                                            <>
+                                                                <span>•</span>
+                                                                <span>{item.size}</span>
+                                                                <span>•</span>
+                                                                <span>{item.version}</span>
+                                                            </>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    {multiSelect && item.type === 'file' ? (
+                                                        <div style={{
+                                                            width: '20px',
+                                                            height: '20px',
+                                                            borderRadius: '4px',
+                                                            border: `2px solid ${isSelected ? 'var(--color-primary)' : 'var(--color-border)'}`,
+                                                            background: isSelected ? 'var(--color-primary)' : 'transparent',
+                                                            display: 'flex',
+                                                            alignItems: 'center',
+                                                            justifyContent: 'center'
+                                                        }}>
+                                                            {isSelected && <Check className="w-3 h-3 text-white" />}
+                                                        </div>
+                                                    ) : (
+                                                        <div style={{ opacity: 0.3 }}>
+                                                            {item.type === 'file' ? null : <ChevronRight className="w-4 h-4" />}
+                                                        </div>
                                                     )}
                                                 </div>
-                                            </div>
-                                            <div style={{ opacity: 0.3 }}>
-                                                {item.type === 'file' ? <Check className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                                            </div>
-                                        </motion.div>
-                                    )) : (
+                                            </motion.div>
+                                        );
+                                    }) : (
                                         <div style={{ textAlign: 'center', padding: '48px', color: 'var(--color-text-subdued)', fontSize: '0.9rem' }}>
                                             No items found.
                                         </div>
@@ -343,10 +403,29 @@ const FileExplorer = ({ onSelect, onClose }) => {
                     fontSize: '0.8rem',
                     color: 'var(--color-text-subdued)',
                     display: 'flex',
-                    justifyContent: 'space-between'
+                    justifyContent: 'space-between',
+                    alignItems: 'center'
                 }}>
-                    <span>{filteredItems.length} items</span>
-                    <span>Powered by Autodesk Platform Services</span>
+                    <span>{filteredItems.length} items • Powered by Autodesk Platform Services</span>
+                    <div style={{ display: 'flex', gap: '12px' }}>
+                        <button onClick={onClose} className="btn btn-secondary" style={{ fontSize: '0.85rem' }}>
+                            Cancel
+                        </button>
+                        {multiSelect && (
+                            <button
+                                onClick={handleConfirm}
+                                disabled={selectedItems.length === 0}
+                                className="btn btn-primary"
+                                style={{
+                                    fontSize: '0.85rem',
+                                    padding: '8px 16px',
+                                    opacity: selectedItems.length === 0 ? 0.5 : 1
+                                }}
+                            >
+                                Add {selectedItems.length} Models
+                            </button>
+                        )}
+                    </div>
                 </div>
             </motion.div>
         </motion.div>,

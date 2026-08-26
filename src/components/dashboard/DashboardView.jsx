@@ -23,7 +23,7 @@ import ClashInspector from '../charts/ClashInspector';
 import exportUtils from '../../utils/exportUtils';
 import { analyticsService } from '../../services/analyticsService';
 import apsService from '../../services/apsService';
-import { RefreshCw, Zap, FileText, Edit2, LogOut, Loader2, Maximize2, Minimize2, X } from 'lucide-react';
+import { RefreshCw, Zap, FileText, Edit2, LogOut, Loader2, Maximize2, Minimize2, X, Box, Layers, Eye, EyeOff } from 'lucide-react';
 
 const componentTypes = [
     { type: 'viewer', component: APSViewer },
@@ -82,7 +82,7 @@ const DashboardView = () => {
     const [activePageId, setActivePageId] = useState(null);
     const [viewer, setViewer] = useState(null);
     const [modelLoaded, setModelLoaded] = useState(false);
-    const [globalModel, setGlobalModel] = useState(null);
+    const [globalModels, setGlobalModels] = useState([]);
 
     // Unified Sync State
     const [currentSelection, setCurrentSelection] = useState([]);
@@ -128,15 +128,15 @@ const DashboardView = () => {
 
                 // Handle both legacy (globalModel) and new (projectData.model) structures
                 const modelData = data.projectData?.model || data.globalModel;
+                const modelsArray = data.projectData?.models || (modelData ? [modelData] : []);
 
                 // Normalize to ensure we have modelUrn
-                if (modelData) {
-                    // Check if it's the new format (urn) or old (modelUrn)
-                    const normalizedModel = {
-                        ...modelData,
-                        modelUrn: modelData.urn || modelData.modelUrn
-                    };
-                    setGlobalModel(normalizedModel);
+                if (modelsArray && modelsArray.length > 0) {
+                    const normalizedModels = modelsArray.map(m => ({
+                        ...m,
+                        modelUrn: m.urn || m.modelUrn
+                    }));
+                    setGlobalModels(normalizedModels);
                 }
             }
         } catch (err) {
@@ -220,11 +220,19 @@ const DashboardView = () => {
 
         // Listen for selection changes
         try {
-            viewerInstance.addEventListener(window.Autodesk.Viewing.SELECTION_CHANGED_EVENT, (event) => {
+            viewerInstance.addEventListener(window.Autodesk.Viewing.AGGREGATE_SELECTION_CHANGED_EVENT, (event) => {
                 // Check current sync state
                 if (!globalSync) return;
-                const selection = viewerInstance.getSelection();
-                setCurrentSelection(selection);
+                const selection = viewerInstance.getAggregateSelection();
+                
+                let compositeIds = [];
+                selection.forEach(sel => {
+                     const modelUrn = sel.model.getSeedUrn() || sel.model.myData?.urn;
+                     sel.selection.forEach(dbId => {
+                         compositeIds.push(`${modelUrn}-${dbId}`);
+                     });
+                });
+                setCurrentSelection(compositeIds);
             });
         } catch (err) {
             console.error("Error attaching viewer listener:", err);
@@ -244,19 +252,15 @@ const DashboardView = () => {
     const handleFilterClicked = (dbIds, colorHex) => {
         try {
             if (viewer && dbIds && dbIds.length > 0) {
-                viewer.clearThemingColors();
                 if (colorHex) {
-                    const vec4 = hexToVector4(colorHex);
-                    if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
+                    multiModelService.applyThemingColors(viewer, { [colorHex]: dbIds });
+                } else {
+                    viewer.clearThemingColors();
                 }
-                viewer.select(dbIds);
-                viewer.isolate(dbIds);
-                viewer.fitToView(dbIds);
+                multiModelService.applySelection(viewer, dbIds, true, true);
             } else if (viewer) {
                 viewer.clearThemingColors();
-                viewer.isolate(0);
-                viewer.select([]);
-                viewer.navigation.setRequestHomeView(true);
+                multiModelService.applySelection(viewer, []);
             }
         } catch (err) {
             console.error("Error handling filter click:", err);
@@ -272,8 +276,8 @@ const DashboardView = () => {
             }
 
             if (!viewer) return;
-            viewer.clearThemingColors();
             const newThematicColors = {};
+            const colorMapWithCompositeIds = {};
 
             // Support direct { hexColor: [dbId, ...] } format (used by ClashInspector)
             const firstVal = Object.values(aggregation)[0];
@@ -284,8 +288,7 @@ const DashboardView = () => {
                 Object.entries(aggregation).forEach(([colorHex, dbIds]) => {
                     if (colorHex && dbIds?.length) {
                         newThematicColors[colorHex] = dbIds;
-                        const vec4 = hexToVector4(colorHex);
-                        if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
+                        colorMapWithCompositeIds[colorHex] = dbIds;
                     }
                 });
             } else {
@@ -296,12 +299,14 @@ const DashboardView = () => {
                     if (colorHex && dbIds) {
                         if (!newThematicColors[colorHex]) newThematicColors[colorHex] = [];
                         newThematicColors[colorHex].push(...dbIds);
-                        const vec4 = hexToVector4(colorHex);
-                        if (vec4) dbIds.forEach(id => viewer.setThemingColor(id, vec4));
+                        
+                        if (!colorMapWithCompositeIds[colorHex]) colorMapWithCompositeIds[colorHex] = [];
+                        colorMapWithCompositeIds[colorHex].push(...dbIds);
                     }
                 });
             }
 
+            multiModelService.applyThemingColors(viewer, colorMapWithCompositeIds);
             setCurrentThematicColors(newThematicColors);
         } catch (err) {
             console.error("Error changing thematic colors:", err);
@@ -343,8 +348,8 @@ const DashboardView = () => {
             return (
                 <ComponentType
                     config={comp.config}
-                    modelUrn={globalModel?.modelUrn}
-                    modelName={globalModel?.name}
+                    modelUrns={globalModels.map(m => m.modelUrn)}
+                    projectData={{ models: globalModels }}
                     onViewerReady={handleViewerReady}
                     onModelLoaded={handleModelLoaded}
                     currentThematicColors={currentThematicColors}
@@ -570,6 +575,41 @@ const DashboardView = () => {
                                     />
                                     <span>SYNC</span>
                                 </label>
+                            )}
+
+                            {/* Model Visibility Dropdown */}
+                            {globalModels.length > 1 && (
+                                <div className="relative group">
+                                    <button
+                                        className="flex items-center gap-2 px-3 py-1.5 rounded-md border border-[var(--color-border)] hover:bg-[var(--color-bg-elevated)] transition-colors text-[var(--color-text-base)] text-[12px] font-semibold"
+                                        title="Toggle model visibility"
+                                    >
+                                        <Layers className="w-3.5 h-3.5" />
+                                        MODELS
+                                    </button>
+                                    <div className="absolute right-0 mt-1 w-64 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-lg shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 p-2">
+                                        <div className="text-[10px] font-bold text-[var(--color-text-subdued)] uppercase tracking-wider mb-2 px-2">Loaded Models</div>
+                                        <div className="flex flex-col gap-1 max-h-60 overflow-y-auto">
+                                            {globalModels.map((m, idx) => (
+                                                <div 
+                                                    key={m.modelUrn + idx}
+                                                    className={`flex items-center justify-between p-2 rounded-md hover:bg-white/5 transition-colors cursor-pointer ${m.hidden ? 'opacity-50' : ''}`}
+                                                    onClick={() => {
+                                                        const newModels = [...globalModels];
+                                                        newModels[idx] = { ...m, hidden: !m.hidden };
+                                                        setGlobalModels(newModels);
+                                                    }}
+                                                >
+                                                    <div className="flex items-center gap-2 overflow-hidden">
+                                                        <Box className={`w-3.5 h-3.5 flex-shrink-0 ${m.hidden ? 'text-gray-500' : 'text-green-400'}`} />
+                                                        <span className="text-[11px] font-medium truncate text-[var(--color-text-base)]">{m.name}</span>
+                                                    </div>
+                                                    {m.hidden ? <EyeOff className="w-3.5 h-3.5 text-gray-500" /> : <Eye className="w-3.5 h-3.5 text-[var(--color-primary)]" />}
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                </div>
                             )}
 
                             <div className="w-px h-6 bg-[var(--color-border)] mx-1" />

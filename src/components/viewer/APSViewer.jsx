@@ -7,14 +7,16 @@ import RevitSyncPanel from './RevitSyncPanel';
 import { Maximize2, Info, Eye, Zap } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 
-const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoaded, onRequestFileBrowse, currentThematicColors }) => {
+const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, onModelLoaded, currentThematicColors }) => {
     const viewerContainer = useRef(null);
-    const viewerRef = useRef(null); // Always holds latest viewer instance for ResizeObserver
+    const viewerRef = useRef(null);
     const [viewer, setViewer] = useState(null);
+    const [aggregatedView, setAggregatedView] = useState(null);
     const [error, setError] = useState(null);
     const [availableViews, setAvailableViews] = useState([]);
     const [currentDoc, setCurrentDoc] = useState(null);
     const [selectedViewGuid, setSelectedViewGuid] = useState('');
+    const [modelsLoaded, setModelsLoaded] = useState(false);
     const { theme } = useTheme();
     const { title = '3D Model Viewer' } = config;
 
@@ -35,23 +37,25 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
             }
         };
 
-        let viewerInstance = null;
+        let aggView = null;
 
-        window.Autodesk.Viewing.Initializer(options, () => {
+        window.Autodesk.Viewing.Initializer(options, async () => {
             const container = viewerContainer.current;
             if (!container) return;
-            // Use GuiViewer3D for toolbar support
-            viewerInstance = new window.Autodesk.Viewing.GuiViewer3D(container);
-            viewerInstance.start();
-            viewerRef.current = viewerInstance; // Store in ref immediately
+
+            aggView = new window.Autodesk.Viewing.AggregatedView();
+            await aggView.init(container);
+            
+            const viewerInstance = aggView.viewer;
+            viewerRef.current = viewerInstance;
+            setAggregatedView(aggView);
             setViewer(viewerInstance);
 
             if (onViewerReady) {
-                onViewerReady(viewerInstance);
+                onViewerReady(viewerInstance, aggView);
             }
         });
 
-        // ResizeObserver reads from ref so it always has the live viewer instance
         const resizeObserver = new ResizeObserver(() => {
             if (viewerRef.current) {
                 viewerRef.current.resize();
@@ -60,77 +64,153 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
         resizeObserver.observe(viewerContainer.current);
 
         return () => {
-            if (viewerInstance) {
-                viewerInstance.finish();
+            if (aggView) {
+                aggView.unloadAll();
+            }
+            if (viewerRef.current) {
+                viewerRef.current.finish();
                 setViewer(null);
+                setAggregatedView(null);
             }
             resizeObserver.disconnect();
         };
     }, []);
 
-    // 2. Load Model when viewer is ready or selection changes
+    // 2. Load Models when viewer is ready or selection changes
     useEffect(() => {
-        console.log('[APSViewer] Prop Update:', { viewer: !!viewer, modelUrn });
-        if (!viewer || !modelUrn) return;
+        if (!aggregatedView || !modelUrns || modelUrns.length === 0) return;
 
-        const documentId = `urn:${modelUrn}`;
-        console.log('[APSViewer] Loading Document:', documentId);
+        console.log('[APSViewer] Loading models...', modelUrns);
+        const allViewsFound = [];
 
-        // Event listener for when model structure/properties are ready
-        const onModelReady = () => {
-            viewer.removeEventListener(window.Autodesk.Viewing.OBJECT_TREE_CREATED_EVENT, onModelReady);
-            console.log('[Viewer] Object tree created, model ready for analytics.');
-            if (onModelLoaded) onModelLoaded(viewer);
-        };
-        viewer.addEventListener(window.Autodesk.Viewing.OBJECT_TREE_CREATED_EVENT, onModelReady);
+        const loadTasks = modelUrns.map(urn => {
+            return new Promise((resolve) => {
+                const documentId = (urn.startsWith('urn:')) ? urn : `urn:${urn}`;
+                window.Autodesk.Viewing.Document.load(
+                    documentId,
+                    (doc) => {
+                        try {
+                            const rootNode = doc.getRoot();
+                            
+                            // Extract ALL 3D and 2D views
+                            const views3d = rootNode.search({ type: 'geometry', role: '3d' });
+                            const views2d = rootNode.search({ type: 'geometry', role: '2d' });
+                            
+                            const pModel = projectData?.models?.find(m => m.urn === urn);
+                            const modelName = pModel ? pModel.name : (rootNode.name() || 'Model');
+                            
+                            views3d.forEach(v => allViewsFound.push({ node: v, doc, modelName, type: '3D' }));
+                            views2d.forEach(v => allViewsFound.push({ node: v, doc, modelName, type: '2D' }));
+                            
+                            console.log(`[APSViewer] Extracted ${views3d.length} 3D views and ${views2d.length} 2D views for ${modelName}`);
 
-        window.Autodesk.Viewing.Document.load(
-            documentId,
-            (doc) => {
-                setCurrentDoc(doc);
-                // Find all geometry (2d and 3d views)
-                const geometryItems = doc.getRoot().search({ type: 'geometry' });
-                setAvailableViews(geometryItems || []);
+                            const defaultModel = (views3d && views3d.length > 0)
+                                ? views3d[0]
+                                : rootNode.getDefaultGeometry();
 
-                // Find all 3D viewables
-                const geometryItems3d = doc.getRoot().search({ type: 'geometry', role: '3d' });
+                            resolve({ urn: documentId, doc, viewable: defaultModel });
+                        } catch (err) {
+                            console.error('[APSViewer] Error processing document:', err);
+                            resolve(null);
+                        }
+                    },
+                    (err) => {
+                        console.error('[APSViewer] Error loading document metadata:', err);
+                        resolve(null); // Resolve with null to let others load
+                    }
+                );
+            });
+        });
 
-                // Prefer 3D geometry if available, otherwise fallback to default
-                const defaultModel = (geometryItems3d && geometryItems3d.length > 0)
-                    ? geometryItems3d[0]
-                    : doc.getRoot().getDefaultGeometry();
-
-                if (defaultModel) {
-                    setSelectedViewGuid(defaultModel.guid());
-                }
-
-                viewer.loadDocumentNode(doc, defaultModel);
-                setError(null);
-            },
-            (errorCode) => {
-                console.error('Error loading document:', errorCode);
-                setError('Failed to load model.');
+        Promise.all(loadTasks).then(docs => {
+            const validDocs = docs.filter(d => d && d.doc && d.viewable);
+            if (validDocs.length === 0) {
+                console.error('[APSViewer] No valid docs found to load.');
+                setError('Failed to load any valid 3D models.');
+                return;
             }
-        );
 
-        return () => {
-            if (viewer) viewer.removeEventListener(window.Autodesk.Viewing.OBJECT_TREE_CREATED_EVENT, onModelReady);
-        };
-    }, [viewer, modelUrn]);
+            setAvailableViews(allViewsFound);
+            setError(null);
 
-    const handleModelSelect = (selection) => {
-        setSelectedModel(selection);
-        setError(null);
-    };
+            aggregatedView.setNodes(validDocs.map(d => d.viewable)).then((nodes) => {
+                console.log('[APSViewer] Nodes set. Waiting for models to initialize...');
+                
+                let loadedCount = 0;
+                const totalTarget = validDocs.length;
+
+                const onModelLoadedHandler = (event) => {
+                    loadedCount++;
+                    console.log(`[APSViewer] Model ${loadedCount}/${totalTarget} initialized:`, event.model.getSeedUrn());
+                    
+                    if (loadedCount >= totalTarget) {
+                        viewer.removeEventListener(window.Autodesk.Viewing.MODEL_ROOT_LOADED_EVENT, onModelLoadedHandler);
+                        
+                        setTimeout(() => {
+                            setModelsLoaded(true);
+                            viewer.resize();
+                            viewer.impl.invalidate(true, true, true);
+                            
+                            // Ensure something is visible
+                            const allModels = viewer.getAllModels();
+                            if (allModels.length > 0) {
+                                viewer.fitToView(allModels);
+                            }
+
+                            if (onModelLoaded) onModelLoaded(viewer, aggregatedView);
+                        }, 500);
+                    }
+                };
+
+                viewer.addEventListener(window.Autodesk.Viewing.MODEL_ROOT_LOADED_EVENT, onModelLoadedHandler);
+
+                // Fallback timeout in case events miss
+                setTimeout(() => {
+                    viewer.removeEventListener(window.Autodesk.Viewing.MODEL_ROOT_LOADED_EVENT, onModelLoadedHandler);
+                    if (!modelsLoaded) {
+                        console.log('[APSViewer] Loading timeout/fallback reaching...');
+                        setModelsLoaded(true);
+                        if (onModelLoaded) onModelLoaded(viewer, aggregatedView);
+                    }
+                }, 10000);
+
+            }).catch(err => {
+                console.error('[APSViewer] setNodes failed:', err);
+                setError('Failed to display models: ' + err.message);
+            });
+        });
+    }, [aggregatedView, modelUrns]);
+
+    // 3. Handle Visibility
+    useEffect(() => {
+        if (!viewer || !projectData?.models) return;
+        
+        const models = viewer.getAllModels();
+        if (models.length === 0 && !modelsLoaded) return;
+
+        console.log('[APSViewer] Updating model visibility:', projectData.models);
+        projectData.models.forEach(m => {
+            const modelInstance = models.find(mod => {
+                const urn = mod.getSeedUrn() || (mod.myData && mod.myData.urn);
+                const modelUrn = m.urn.startsWith('urn:') ? m.urn : `urn:${m.urn}`;
+                const seedUrn = urn && (urn.startsWith('urn:') ? urn : `urn:${urn}`);
+                return seedUrn === modelUrn;
+            });
+            
+            if (modelInstance) {
+                modelInstance.setInvisible(!!m.hidden);
+            }
+        });
+        viewer.impl.invalidate(true, true, true);
+    }, [viewer, projectData?.models, modelsLoaded]);
 
     const handleViewChange = (e) => {
         const guid = e.target.value;
         setSelectedViewGuid(guid);
-        if (currentDoc && viewer) {
-            const viewNode = availableViews.find(v => v.guid() === guid);
-            if (viewNode) {
-                viewer.loadDocumentNode(currentDoc, viewNode);
-            }
+        
+        const viewData = availableViews.find(v => v.node.guid() === guid);
+        if (viewData && viewer) {
+            viewer.loadDocumentNode(viewData.doc, viewData.node);
         }
     };
 
@@ -144,7 +224,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
             }
 
             // Check if a model is loaded
-            if (!modelUrn || !viewer.model) {
+            if (modelUrns.length === 0 || !viewer.model) {
                 return reject(new Error('No model is loaded. Please load a 3D model first.'));
             }
 
@@ -225,32 +305,43 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                         <span style={{ fontWeight: '500' }}>Project</span>
                         <span style={{ opacity: 0.4 }}>/</span>
                         <h3 style={{ fontSize: '13px', fontWeight: '700', color: 'var(--color-text-base)', margin: 0 }}>
-                            {modelName || title}
+                            {modelUrns.length > 1 ? `${modelUrns.length} Models Loaded` : title}
                         </h3>
                     </div>
 
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                        {availableViews.length > 1 && (
-                            <select
-                                value={selectedViewGuid}
-                                onChange={handleViewChange}
-                                style={{
-                                    background: 'var(--color-bg-base)',
-                                    color: 'var(--color-text-base)',
-                                    border: '1px solid var(--color-border)',
-                                    borderRadius: 'var(--radius-sm)',
-                                    padding: '4px 8px',
-                                    fontSize: '12px',
-                                    outline: 'none',
-                                    cursor: 'pointer'
-                                }}
-                            >
-                                {availableViews.map((view, idx) => (
-                                    <option key={view.guid()} value={view.guid()}>
-                                        {view.data.name || `View ${idx + 1}`} ({view.data.role || '2d'})
-                                    </option>
-                                ))}
-                            </select>
+                        {modelUrns.length > 0 && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>View:</span>
+                                <select
+                                    value={selectedViewGuid}
+                                    onChange={handleViewChange}
+                                    style={{
+                                        background: 'var(--color-bg-base)',
+                                        color: 'var(--color-text-base)',
+                                        border: '1px solid var(--color-border)',
+                                        borderRadius: 'var(--radius-sm)',
+                                        padding: '4px 8px',
+                                        fontSize: '12px',
+                                        outline: 'none',
+                                        cursor: 'pointer',
+                                        minWidth: '150px'
+                                    }}
+                                >
+                                    {availableViews.length === 0 ? (
+                                        <option value="">{modelsLoaded ? 'No Views Found' : 'Loading Views...'}</option>
+                                    ) : (
+                                        <>
+                                            <option value="">Default View</option>
+                                            {availableViews.map((v, i) => (
+                                                <option key={v.node.guid()} value={v.node.guid()}>
+                                                    {v.modelName} - {v.node.name()} ({v.type})
+                                                </option>
+                                            ))}
+                                        </>
+                                    )}
+                                </select>
+                            </div>
                         )}
                         {!error && viewer && (
                             <>
@@ -291,7 +382,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                         position: 'relative'
                     }}
                 >
-                    {(!viewer || error || !modelUrn) && (
+                    {(!viewer || error || modelUrns.length === 0) && (
                         <div style={{
                             position: 'absolute',
                             inset: 0,
@@ -305,7 +396,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                             background: 'var(--color-bg-press)' // Ensure opacity
                         }}>
                             <div style={{ fontSize: '64px', marginBottom: 'var(--spacing-md)' }}>
-                                {error ? '⚠️' : (modelUrn ? '🏗️' : '📁')}
+                                {error ? '⚠️' : (modelUrns.length > 0 ? '🏗️' : '📁')}
                             </div>
                             <div style={{
                                 fontSize: 'var(--font-size-lg)',
@@ -313,7 +404,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                                 color: error ? 'var(--color-error)' : 'var(--color-text-base)',
                                 marginBottom: 'var(--spacing-sm)'
                             }}>
-                                {error ? error : (modelUrn ? (modelName || 'Loading Model...') : 'No Model Selected')}
+                                {error ? error : (modelUrns.length > 0 ? 'Loading Models...' : 'No Model Selected')}
                             </div>
                             {error && (
                                 <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-subdued)', marginBottom: 'var(--spacing-md)' }}>
@@ -321,7 +412,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                                 </div>
                             )}
 
-                            {!modelUrn && !error && (
+                            {modelUrns.length === 0 && !error && (
                                 <div style={{
                                     fontSize: 'var(--font-size-sm)',
                                     color: 'var(--color-text-subdued)',
@@ -338,7 +429,7 @@ const APSViewer = ({ config = {}, modelUrn, modelName, onViewerReady, onModelLoa
                 </div>
 
                 {/* Revit Bridge Sync Panel - Bottom Bar */}
-                {viewer && modelUrn && (
+                {viewer && modelUrns.length > 0 && (
                     <RevitSyncPanel viewer={viewer} thematicColors={currentThematicColors} />
                 )}
 
