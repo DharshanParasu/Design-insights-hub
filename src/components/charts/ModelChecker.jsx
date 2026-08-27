@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ShieldCheck, AlertCircle, CheckCircle2, XCircle, Info, ChevronDown, ChevronUp, ChevronRight, Download, Eye, Layout, LayoutGrid, List, RotateCcw, ArrowLeft, Layers } from 'lucide-react';
 import analyticsService from '../../services/analyticsService';
+import governanceService from '../../services/governanceService';
 
 const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig, onThematicColorChange }) => {
     const [auditResults, setAuditResults] = useState(null);
@@ -10,8 +11,22 @@ const ModelChecker = ({ id, config, viewer, projectData, updateComponentConfig, 
     const [expandedRule, setExpandedRule] = useState(null);
     const [selectedSetId, setSelectedSetId] = useState(null); // Drill-down state
 
-    // Prefer Rule Sets, fallback to legacy Rules
-    const checksInput = projectData?.modelChecks?.length > 0 ? projectData.modelChecks : (projectData?.validationRules || []);
+    const [projectGovRules, setProjectGovRules] = useState([]);
+
+    useEffect(() => {
+        if (projectData?.projectId) {
+            governanceService.getProjectGovernance(projectData.projectId).then(gov => {
+                if (gov?.ruleSets?.length > 0) {
+                    setProjectGovRules(gov.ruleSets);
+                }
+            }).catch(e => console.warn(e));
+        }
+    }, [projectData?.projectId]);
+
+    // Prefer Dashboard-level Rule Sets, fallback to Project Governance Rule Sets, fallback to legacy Rules
+    const checksInput = projectData?.modelChecks?.length > 0 
+        ? projectData.modelChecks 
+        : (projectGovRules.length > 0 ? projectGovRules : (projectData?.validationRules || []));
 
     useEffect(() => {
         if (!viewer || !viewer.model || checksInput.length === 0) {

@@ -24,6 +24,7 @@ import {
     CloudDownload,
     CloudUpload,
     RefreshCw,
+    Settings,
 } from 'lucide-react';
 
 const Sidebar = ({
@@ -179,6 +180,7 @@ const Sidebar = ({
                         title: 'PROJECT',
                         items: [
                             { icon: Home, label: 'Overview', path: `/project/${projectId}` },
+                            { icon: Settings, label: 'Project Settings', path: `/project/${projectId}/settings` },
                         ]
                     },
                     {

@@ -19,11 +19,16 @@ import LevelsGrid from '../charts/LevelsGrid';
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
 import ModelChecker from '../charts/ModelChecker';
+import HealthScorecard from '../charts/HealthScorecard';
+import TargetGuardrailCard from '../charts/TargetGuardrailCard';
+import IssuesTable from '../charts/IssuesTable';
+import ModelDiffCard from '../charts/ModelDiffCard';
+import MilestoneTracker from '../charts/MilestoneTracker';
 import ClashInspector from '../charts/ClashInspector';
 import exportUtils from '../../utils/exportUtils';
 import { analyticsService } from '../../services/analyticsService';
 import apsService from '../../services/apsService';
-import { RefreshCw, Zap, FileText, Edit2, LogOut, Loader2, Maximize2, Minimize2, X, Box, Layers, Eye, EyeOff } from 'lucide-react';
+import { RefreshCw, Zap, FileText, Edit2, LogOut, Loader2, Maximize2, Minimize2, X, Box, Layers, Eye, EyeOff, Settings } from 'lucide-react';
 
 const componentTypes = [
     { type: 'viewer', component: APSViewer },
@@ -35,9 +40,13 @@ const componentTypes = [
     { type: 'table', component: DataTable },
     { type: 'schedule', component: ScheduleVisual },
     { type: 'checker', component: ModelChecker },
+    { type: 'health-score', component: HealthScorecard },
+    { type: 'target-guardrail', component: TargetGuardrailCard },
+    { type: 'issues-table', component: IssuesTable },
+    { type: 'model-diff', component: ModelDiffCard },
+    { type: 'milestone-tracker', component: MilestoneTracker },
     { type: 'treemap', component: TreemapChart },
     { type: 'levels', component: LevelsGrid },
-    // { type: 'clashes', component: ClashInspector },
 ];
 
 class ErrorBoundary extends React.Component {
@@ -93,12 +102,46 @@ const DashboardView = () => {
     const [isFullScreen, setIsFullScreen] = useState(false);
 
 
+    const [globalScope, setGlobalScope] = useState('all'); // 'all' | 'arch' | 'struct' | 'mep'
+
     // Revit Bridge Sync State
     const [currentThematicColors, setCurrentThematicColors] = useState({});
 
     const { theme } = useTheme();
     const accent = theme === 'light' ? '#3F32F1' : '#ccf655';
     const accentRgba = theme === 'light' ? 'rgba(63,50,241,0.3)' : 'rgba(204, 246, 85, 0.3)';
+
+    // Listen to 3D Inspection Events from Governance Widgets
+    useEffect(() => {
+        const handleInspect3D = (e) => {
+            if (!viewer) return;
+            const { dbId } = e.detail || {};
+            if (dbId) {
+                viewer.isolate([dbId]);
+                viewer.fitToView([dbId]);
+                if (window.THREE) {
+                    const red = new window.THREE.Vector4(1, 0.2, 0.2, 0.9);
+                    viewer.setThemingColor(dbId, red);
+                }
+            }
+        };
+
+        const handleHighlightTarget = (e) => {
+            if (!viewer) return;
+            // Highlight active elements with thematic color
+            if (window.THREE) {
+                const orange = new window.THREE.Vector4(1, 0.5, 0, 0.8);
+                // Can apply theming
+            }
+        };
+
+        window.addEventListener('dih_inspect_element_3d', handleInspect3D);
+        window.addEventListener('dih_highlight_target_3d', handleHighlightTarget);
+        return () => {
+            window.removeEventListener('dih_inspect_element_3d', handleInspect3D);
+            window.removeEventListener('dih_highlight_target_3d', handleHighlightTarget);
+        };
+    }, [viewer]);
 
     useEffect(() => {
         // EVA icons removed
@@ -366,8 +409,9 @@ const DashboardView = () => {
                     onThematicColorChange={handleThematicColorChange}
                     scopedDbIds={globalSync && currentSelection.length > 0 ? currentSelection : null}
                     globalSync={globalSync}
+                    globalScope={globalScope}
                     masterData={masterData}
-                    projectData={dashboard?.projectData}
+                    projectData={{ ...(dashboard?.projectData || {}), projectId }}
                     availableProperties={availableProperties}
                     propertiesLoading={propertiesLoading}
                     timelineDate={timelineDate}
@@ -646,8 +690,62 @@ const DashboardView = () => {
                     </div>
                 )}
 
+                {/* Global Scope Slicer Bar (Multi-Level Governance Filter) */}
+                <div className="flex flex-wrap items-center justify-between px-4 py-2 bg-[var(--color-bg-elevated)] border border-[var(--color-border)] rounded-xl mb-3 gap-3">
+                    <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-subdued)]">
+                            Scope:
+                        </span>
+                        <button
+                            onClick={() => setGlobalScope('all')}
+                            className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${globalScope === 'all'
+                                ? 'bg-[var(--color-primary)] text-black shadow-sm'
+                                : 'bg-[var(--color-bg-surface)] text-[var(--color-text-muted)] hover:text-white border border-[var(--color-border)]'
+                            }`}
+                        >
+                            🌐 Whole Project
+                        </button>
+                        <button
+                            onClick={() => setGlobalScope('arch')}
+                            className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${globalScope === 'arch'
+                                ? 'bg-[#38bdf8] text-black shadow-sm'
+                                : 'bg-[var(--color-bg-surface)] text-[var(--color-text-muted)] hover:text-white border border-[var(--color-border)]'
+                            }`}
+                        >
+                            🏛 Architecture
+                        </button>
+                        <button
+                            onClick={() => setGlobalScope('struct')}
+                            className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${globalScope === 'struct'
+                                ? 'bg-[#fb923c] text-black shadow-sm'
+                                : 'bg-[var(--color-bg-surface)] text-[var(--color-text-muted)] hover:text-white border border-[var(--color-border)]'
+                            }`}
+                        >
+                            ⚙️ Structure
+                        </button>
+                        <button
+                            onClick={() => setGlobalScope('mep')}
+                            className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${globalScope === 'mep'
+                                ? 'bg-[#84cc16] text-black shadow-sm'
+                                : 'bg-[var(--color-bg-surface)] text-[var(--color-text-muted)] hover:text-white border border-[var(--color-border)]'
+                            }`}
+                        >
+                            🔧 MEP Services
+                        </button>
+                    </div>
+
+                    <button
+                        onClick={() => navigate(projectId ? `/project/${projectId}/settings` : '/projects')}
+                        className="text-xs text-[var(--color-text-muted)] hover:text-[var(--color-primary)] flex items-center gap-1.5 font-bold transition-colors"
+                        title="Open Layer 1 Project Governance & Rules Configuration"
+                    >
+                        <Settings className="w-3.5 h-3.5" />
+                        <span>Project Settings</span>
+                    </button>
+                </div>
+
                 {/* Grid Layout */}
-                <div ref={canvasRef} className="flex-1 relative overflow-auto p-4" id="dashboard-canvas">
+                <div ref={canvasRef} className="flex-1 relative overflow-auto p-1" id="dashboard-canvas">
                     <GridLayout
                         className="layout"
                         layout={pageLayout}

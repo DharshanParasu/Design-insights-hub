@@ -21,12 +21,17 @@ import FileExplorer from '../viewer/FileExplorer';
 import PropertyFilter from './PropertyFilter';
 import ScheduleVisual from '../charts/ScheduleVisual';
 import ModelChecker from '../charts/ModelChecker';
+import HealthScorecard from '../charts/HealthScorecard';
+import TargetGuardrailCard from '../charts/TargetGuardrailCard';
+import IssuesTable from '../charts/IssuesTable';
+import ModelDiffCard from '../charts/ModelDiffCard';
+import MilestoneTracker from '../charts/MilestoneTracker';
 import ClashInspector from '../charts/ClashInspector';
 import analyticsService from '../../services/analyticsService';
 import exportUtils from '../../utils/exportUtils';
 import * as XLSX from 'xlsx';
 import apsService from '../../services/apsService';
-import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save, Disc } from 'lucide-react';
+import { Box, Search, PieChart as PieChartIcon, BarChart3, TrendingUp, Target, List, Calendar, ArrowDownToLine, Maximize2, Minimize2, ChevronLeft, ChevronRight, X, GripHorizontal, Sliders, Plus, Pencil, Trash2, ShieldCheck, ShieldAlert, Save, Disc, Gauge, ListFilter, GitCompare } from 'lucide-react';
 import DataSourcesPanel from './DataSourcesPanel';
 import { useTheme } from '../../context/ThemeContext';
 import { useBuilder } from '../../context/BuilderContext';
@@ -34,6 +39,12 @@ import { useBuilder } from '../../context/BuilderContext';
 const componentTypes = [
     { type: 'viewer', icon: Box, label: '3D Viewer', component: APSViewer, defaultSize: { w: 6, h: 4 } },
     { type: 'filter', icon: Search, label: 'Property Filter', component: PropertyFilter, defaultSize: { w: 3, h: 4 } },
+    { type: 'health-score', icon: ShieldCheck, label: 'Health Scorecard', component: HealthScorecard, defaultSize: { w: 4, h: 4 } },
+    { type: 'target-guardrail', icon: Gauge, label: 'Target Guardrail', component: TargetGuardrailCard, defaultSize: { w: 4, h: 4 } },
+    { type: 'issues-table', icon: ListFilter, label: 'Issues Table', component: IssuesTable, defaultSize: { w: 8, h: 4 } },
+    { type: 'model-diff', icon: GitCompare, label: 'Model Diff', component: ModelDiffCard, defaultSize: { w: 4, h: 4 } },
+    { type: 'milestone-tracker', icon: Calendar, label: 'Milestones', component: MilestoneTracker, defaultSize: { w: 4, h: 4 } },
+    { type: 'checker', icon: ShieldCheck, label: 'Model Checker (Full)', component: ModelChecker, defaultSize: { w: 4, h: 6 } },
     { type: 'pie', icon: PieChartIcon, label: 'Pie Chart', component: PieChart, defaultSize: { w: 3, h: 3 } },
     { type: 'donut', icon: Disc, label: 'Donut Chart', component: DonutChart, defaultSize: { w: 3, h: 3 } },
     { type: 'bar', icon: BarChart3, label: 'Bar Chart', component: BarChart, defaultSize: { w: 4, h: 3 } },
@@ -48,8 +59,6 @@ const componentTypes = [
             playbackSpeed: 1
         }
     },
-    { type: 'checker', icon: ShieldCheck, label: 'Model Health', component: ModelChecker, defaultSize: { w: 4, h: 6 } },
-    // { type: 'clashes', icon: ShieldAlert, label: 'Clash Inspector', component: ClashInspector, defaultSize: { w: 6, h: 6 } },
 ];
 
 class ErrorBoundary extends Component {

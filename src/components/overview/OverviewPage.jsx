@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { useNavigate, useParams } from 'react-router-dom';
 import DashboardCard from './DashboardCard';
 import { storageService } from '../../services/storageService';
-import { ArrowLeft, Plus, LayoutGrid, BarChart3, Clock, CloudUpload, CloudDownload, Loader2, X, List, Search, Trash2, ArrowRight } from 'lucide-react';
+import { ArrowLeft, Plus, LayoutGrid, BarChart3, Clock, CloudUpload, CloudDownload, Loader2, X, List, Search, Trash2, ArrowRight, Settings, ShieldCheck } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { createPortal } from 'react-dom';
 import { useBuilder } from '../../context/BuilderContext';
@@ -137,7 +137,15 @@ const OverviewPage = () => {
                     </h2>
 
                     {/* Search & Toggle Actions */}
-                    <div className="flex items-center gap-4">
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => navigate(`/project/${projectId}/settings`)}
+                            className="px-4 py-3 rounded-xl bg-[var(--color-bg-elevated)] border border-[var(--color-border)] hover:border-[var(--color-primary)] text-xs font-bold flex items-center gap-2 transition-all group"
+                            title="Configure Project Scopes, Disciplines, Stages, Rules & Guardrails"
+                        >
+                            <Settings className="w-4 h-4 text-[var(--color-primary)] group-hover:rotate-45 transition-transform" />
+                            <span>Project Settings</span>
+                        </button>
                         <div className="relative group min-w-[300px]">
                             <input
                                 type="text"
