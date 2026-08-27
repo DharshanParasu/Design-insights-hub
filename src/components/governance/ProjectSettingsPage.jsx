@@ -34,7 +34,7 @@ const ProjectSettingsPage = () => {
     const [auditSuccessMsg, setAuditSuccessMsg] = useState(null);
     const [saveSuccessMsg, setSaveSuccessMsg] = useState(null);
 
-    // Editing modals / state
+    const [showFileExplorer, setShowFileExplorer] = useState(false);
     const [editingDiscipline, setEditingDiscipline] = useState(null);
     const [editingStage, setEditingStage] = useState(null);
     const [editingRuleSet, setEditingRuleSet] = useState(null);
@@ -223,53 +223,56 @@ const ProjectSettingsPage = () => {
                     {/* TAB 1: MODEL SCOPE */}
                     {activeTab === 'scopes' && (
                         <div>
-                            <div className="flex items-center justify-between mb-4">
+                            <div className="flex items-center justify-between mb-6">
                                 <div>
                                     <h2 className="text-lg font-black tracking-tight">Selective Model & Folder Scope</h2>
                                     <p className="text-xs text-[var(--color-text-muted)]">
                                         Hand-pick specific ACC folders and models to include in project governance audits.
                                     </p>
                                 </div>
-                            </div>
-
-                            <div className="border border-[var(--color-border)] rounded-xl bg-[var(--color-bg-surface)] p-4 min-h-[380px]">
-                                <FileExplorer
-                                    projectId={projectId}
-                                    onSelectModel={(model) => {
-                                        if (!model) return;
-                                        const exists = governance.scopes.some(s => s.urn === model.urn);
-                                        if (!exists) {
-                                            setGovernance({
-                                                ...governance,
-                                                scopes: [...governance.scopes, {
-                                                    id: `scope-${Date.now()}`,
-                                                    name: model.name || 'Model File',
-                                                    type: 'file',
-                                                    urn: model.urn,
-                                                    versionUrn: model.versionUrn || model.urn
-                                                }]
-                                            });
-                                        }
-                                    }}
-                                />
+                                <button
+                                    onClick={() => setShowFileExplorer(true)}
+                                    className="btn btn-primary px-4 py-2 text-xs font-bold flex items-center gap-2"
+                                >
+                                    <Plus className="w-4 h-4" />
+                                    <span>Browse & Add Models from ACC</span>
+                                </button>
                             </div>
 
                             {/* Scoped Models List */}
-                            <div className="mt-6">
+                            <div>
                                 <h3 className="text-xs uppercase font-bold tracking-wider text-[var(--color-text-subdued)] mb-3">
                                     Currently Scoped Files & Folders ({governance.scopes?.length || 0})
                                 </h3>
                                 {governance.scopes?.length === 0 ? (
-                                    <div className="text-xs text-[var(--color-text-muted)] italic p-4 bg-[var(--color-bg-surface)] rounded-lg text-center">
-                                        No specific files selected. By default, checks will run on models opened in dashboard viewers.
+                                    <div className="border border-dashed border-[var(--color-border)] rounded-2xl p-12 bg-[var(--color-bg-surface)] text-center flex flex-col items-center justify-center">
+                                        <div className="w-12 h-12 rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border)] flex items-center justify-center text-[var(--color-text-muted)] mb-3">
+                                            <Folder className="w-6 h-6 text-[var(--color-primary)]" />
+                                        </div>
+                                        <h4 className="text-sm font-bold text-[var(--color-text-base)] mb-1">No Models Scoped Yet</h4>
+                                        <p className="text-xs text-[var(--color-text-muted)] max-w-sm mb-4">
+                                            Select models from Autodesk Construction Cloud (ACC) to run automated compliance checks and track physical quantity targets.
+                                        </p>
+                                        <button
+                                            onClick={() => setShowFileExplorer(true)}
+                                            className="btn btn-primary px-4 py-2 text-xs font-bold flex items-center gap-2"
+                                        >
+                                            <Plus className="w-3.5 h-3.5" />
+                                            <span>Select Models from ACC</span>
+                                        </button>
                                     </div>
                                 ) : (
-                                    <div className="space-y-2">
+                                    <div className="grid grid-cols-1 gap-2.5">
                                         {governance.scopes.map((s, idx) => (
-                                            <div key={s.id || idx} className="flex items-center justify-between p-3 rounded-lg bg-[var(--color-bg-surface)] border border-[var(--color-border)] text-xs">
-                                                <div className="flex items-center gap-3">
-                                                    <FileCode className="w-4 h-4 text-[var(--color-primary)]" />
-                                                    <span className="font-semibold">{s.name}</span>
+                                            <div key={s.id || idx} className="flex items-center justify-between p-3.5 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)] text-xs hover:border-[var(--color-border-hover)] transition-all">
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className="p-2 rounded-lg bg-[var(--color-primary)]/10 text-[var(--color-primary)] flex-shrink-0">
+                                                        <FileCode className="w-4 h-4" />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <div className="font-bold text-[var(--color-text-base)] truncate">{s.name}</div>
+                                                        <div className="text-[10px] text-[var(--color-text-subdued)] font-mono truncate">{s.urn}</div>
+                                                    </div>
                                                 </div>
                                                 <button
                                                     onClick={() => {
@@ -278,9 +281,10 @@ const ProjectSettingsPage = () => {
                                                             scopes: governance.scopes.filter((_, i) => i !== idx)
                                                         });
                                                     }}
-                                                    className="text-red-400 hover:text-red-300 p-1"
+                                                    className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded-lg transition-colors flex-shrink-0"
+                                                    title="Remove from scope"
                                                 >
-                                                    <Trash2 className="w-3.5 h-3.5" />
+                                                    <Trash2 className="w-4 h-4" />
                                                 </button>
                                             </div>
                                         ))}
@@ -702,6 +706,33 @@ const ProjectSettingsPage = () => {
                     )}
                 </div>
             </div>
+
+            {/* Modal: ACC File Explorer Scope Picker */}
+            {showFileExplorer && (
+                <FileExplorer
+                    projectId={projectId}
+                    multiSelect={true}
+                    onSelect={(selected) => {
+                        const itemsToAdd = Array.isArray(selected) ? selected : [selected];
+                        const currentScopes = governance.scopes || [];
+                        const newScopes = [...currentScopes];
+                        itemsToAdd.forEach(item => {
+                            if (item && !newScopes.some(s => s.urn === item.urn || s.id === item.id)) {
+                                newScopes.push({
+                                    id: `scope-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+                                    name: item.name || 'Model File',
+                                    type: item.type || 'file',
+                                    urn: item.urn || item.versionUrn || item.id,
+                                    versionUrn: item.versionUrn || item.urn
+                                });
+                            }
+                        });
+                        setGovernance({ ...governance, scopes: newScopes });
+                        setShowFileExplorer(false);
+                    }}
+                    onClose={() => setShowFileExplorer(false)}
+                />
+            )}
         </div>
     );
 };

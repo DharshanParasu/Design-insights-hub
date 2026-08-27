@@ -7,7 +7,7 @@ export default defineConfig({
     react()
   ],
   server: {
-    port: 3004,
+    port: 3000,
     https: false,
     strictPort: true,
     proxy: {
