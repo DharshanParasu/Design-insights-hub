@@ -295,9 +295,8 @@ export const governanceService = {
         };
 
         const category = getPropVal('Category');
-        const workset = getPropVal('Workset');
 
-        // Tier 3: Parameter / Category Filter Override (Deepest Precision)
+        // 1. Parameter / Category Filter Rules Override (Precision mapping)
         for (const disc of disciplines) {
             if (disc.filters && disc.filters.length > 0) {
                 const matches = disc.filters.every(filter => {
@@ -309,6 +308,8 @@ export const governanceService = {
                         return filter.value.toLowerCase() === val.toLowerCase();
                     } else if (filter.operator === 'contains') {
                         return val.toLowerCase().includes(String(filter.value).toLowerCase());
+                    } else if (filter.operator === 'exists') {
+                        return val !== '' && val !== 'null';
                     }
                     return false;
                 });
@@ -316,26 +317,23 @@ export const governanceService = {
             }
         }
 
-        // Tier 2: Workset Mapping
-        if (workset) {
+        // 2. Scoped Model File Mapping
+        if (modelMetadata) {
+            const mUrn = modelMetadata.urn || modelMetadata.versionUrn || modelMetadata.id;
+            const mName = modelMetadata.name || modelMetadata.displayName;
             for (const disc of disciplines) {
-                if (disc.worksets && disc.worksets.some(w => w.toLowerCase() === workset.toLowerCase())) {
+                if ((mUrn && disc.mappedFileUrns?.includes(mUrn)) || (mName && disc.mappedSources?.includes(mName))) {
                     return disc.name;
                 }
             }
         }
 
-        // Tier 1: Model / Folder Level
-        if (modelMetadata?.discipline) {
-            return modelMetadata.discipline;
-        }
-
-        // Default to first matching category heuristic or 'Architecture'
-        if (category.includes('Duct') || category.includes('Pipe') || category.includes('Mechanical') || category.includes('Electrical')) {
+        // 3. Fallback Heuristics from Category Name
+        if (category.includes('Duct') || category.includes('Pipe') || category.includes('Mechanical') || category.includes('Electrical') || category.includes('Plumbing')) {
             const mep = disciplines.find(d => d.code === 'MEP' || d.name.toLowerCase().includes('mep'));
             if (mep) return mep.name;
         }
-        if (category.includes('Structural') || category.includes('Rebar') || category.includes('Foundation')) {
+        if (category.includes('Structural') || category.includes('Rebar') || category.includes('Foundation') || category.includes('Column') || category.includes('Beam')) {
             const str = disciplines.find(d => d.code === 'STR' || d.name.toLowerCase().includes('struct'));
             if (str) return str.name;
         }

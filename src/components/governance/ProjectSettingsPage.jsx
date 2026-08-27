@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     ArrowLeft, Save, Play, ShieldCheck, Gauge, Layers, Calendar, Lock,
     CheckCircle2, AlertTriangle, XCircle, Plus, Trash2, Edit2, Folder,
-    FileCode, RefreshCw, ChevronRight, HelpCircle, Check, Info, Box, ExternalLink
+    FileCode, RefreshCw, ChevronRight, HelpCircle, Check, Info, Box, ExternalLink,
+    Filter, Tag, FileCheck
 } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
 import { storageService } from '../../services/storageService';
@@ -13,7 +15,7 @@ import FileExplorer from '../viewer/FileExplorer';
 
 const TABS = [
     { id: 'scopes', label: 'Model Scope', icon: Folder, desc: 'Selected ACC files & folders' },
-    { id: 'disciplines', label: 'Disciplines', icon: Layers, desc: '3-tier classification & color tags' },
+    { id: 'disciplines', label: 'Disciplines', icon: Layers, desc: 'File & parameter-based classification' },
     { id: 'stages', label: 'Stages & Milestones', icon: Calendar, desc: 'Submission deadlines & targets' },
     { id: 'rules', label: 'Compliance Rule Sets', icon: ShieldCheck, desc: 'Pillar 1: 0–100% Data Standards' },
     { id: 'guardrails', label: 'Target Guardrails', icon: Gauge, desc: 'Pillar 2: Physical & Budget Limits' },
@@ -107,49 +109,51 @@ const ProjectSettingsPage = () => {
 
     return (
         <div className="min-h-screen bg-[var(--color-bg-base)] text-[var(--color-text-base)] flex flex-col">
-            {/* Top Navigation Header */}
-            <header className="h-16 border-b border-[var(--color-border)] bg-[var(--color-bg-elevated)] px-6 flex items-center justify-between sticky top-0 z-40">
-                <div className="flex items-center gap-4">
-                    <button
-                        onClick={() => navigate(`/project/${projectId}`)}
-                        className="p-2 rounded-lg bg-[var(--color-bg-surface)] hover:bg-[var(--color-border)] text-[var(--color-text-muted)] hover:text-[var(--color-text-base)] transition-colors flex items-center gap-2 text-xs font-semibold"
-                    >
-                        <ArrowLeft className="w-4 h-4" />
-                        <span>Back to Dashboards</span>
-                    </button>
-                    <div className="h-5 w-[1px] bg-[var(--color-border)]" />
-                    <div>
+            {/* Top Navigation Header Mounted into Global Portal */}
+            {document.getElementById('builder-header-portal') && createPortal(
+                <div className="flex-1 flex items-center justify-between w-full">
+                    {/* Left: Back & Project Info */}
+                    <div className="flex items-center gap-3">
+                        <button
+                            onClick={() => navigate(`/project/${projectId}`)}
+                            className="p-2 rounded-lg bg-[var(--color-bg-elevated)] hover:bg-[var(--color-border)] border border-[var(--color-border)] text-[var(--color-text-base)] transition-colors flex items-center gap-2 text-xs font-bold"
+                            title="Back to Dashboards overview"
+                        >
+                            <ArrowLeft className="w-3.5 h-3.5" />
+                            <span>Back</span>
+                        </button>
+                        <div className="h-4 w-[1px] bg-[var(--color-border)]" />
                         <div className="flex items-center gap-2">
-                            <h1 className="text-base font-black tracking-tight">{project?.name || 'Project'}</h1>
-                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-[var(--color-bg-surface)] border border-[var(--color-border)] text-[var(--color-text-muted)]">
-                                ⚙️ Project Governance & Layer 1 Setup
+                            <h1 className="text-sm font-bold text-[var(--color-text-base)] m-0 tracking-tight">{project?.name || 'Project'}</h1>
+                            <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-[var(--color-primary)]/10 text-[var(--color-primary)] border border-[var(--color-primary)]/20">
+                                ⚙️ Project Settings
                             </span>
                         </div>
-                        <p className="text-xs text-[var(--color-text-muted)]">Zero hardcoded rules · 100% dynamic multi-model compliance</p>
                     </div>
-                </div>
 
-                {/* Header Action Buttons */}
-                <div className="flex items-center gap-3">
-                    <button
-                        onClick={handleRunBatchAudit}
-                        disabled={runningAudit}
-                        className="px-4 py-2 rounded-lg bg-[var(--color-bg-surface)] hover:bg-[var(--color-border)] border border-[var(--color-border)] text-xs font-bold flex items-center gap-2 transition-all disabled:opacity-50"
-                    >
-                        <RefreshCw className={`w-3.5 h-3.5 ${runningAudit ? 'animate-spin text-[var(--color-primary)]' : ''}`} />
-                        <span>{runningAudit ? 'Running Cloud Audit...' : 'Run Project Batch Check'}</span>
-                    </button>
+                    {/* Right: Actions */}
+                    <div className="flex items-center gap-2.5">
+                        <button
+                            onClick={handleRunBatchAudit}
+                            disabled={runningAudit}
+                            className="px-3.5 py-1.5 rounded-lg bg-[var(--color-bg-elevated)] hover:bg-[var(--color-border)] border border-[var(--color-border)] text-xs font-bold flex items-center gap-1.5 transition-all disabled:opacity-50 text-[var(--color-text-base)]"
+                        >
+                            <RefreshCw className={`w-3.5 h-3.5 ${runningAudit ? 'animate-spin text-[var(--color-primary)]' : ''}`} />
+                            <span>{runningAudit ? 'Running...' : 'Run Batch Check'}</span>
+                        </button>
 
-                    <button
-                        onClick={handleSave}
-                        disabled={saving}
-                        className="btn btn-primary px-4 py-2 text-xs font-bold flex items-center gap-2"
-                    >
-                        <Save className="w-3.5 h-3.5" />
-                        <span>{saving ? 'Saving...' : 'Save Configuration'}</span>
-                    </button>
-                </div>
-            </header>
+                        <button
+                            onClick={handleSave}
+                            disabled={saving}
+                            className="btn btn-primary px-4 py-1.5 text-xs font-bold flex items-center gap-1.5 shadow-md"
+                        >
+                            <Save className="w-3.5 h-3.5" />
+                            <span>{saving ? 'Saving...' : 'Save Configuration'}</span>
+                        </button>
+                    </div>
+                </div>,
+                document.getElementById('builder-header-portal')
+            )}
 
             {/* Notification Toasts */}
             <AnimatePresence>
@@ -294,14 +298,14 @@ const ProjectSettingsPage = () => {
                         </div>
                     )}
 
-                    {/* TAB 2: DISCIPLINES */}
+                    {/* TAB 2: DISCIPLINES (MAPPED TO SCOPED FILES & MODEL PARAMETERS) */}
                     {activeTab === 'disciplines' && (
                         <div>
                             <div className="flex items-center justify-between mb-4">
                                 <div>
-                                    <h2 className="text-lg font-black tracking-tight">Discipline Registry & 3-Tier Mapping</h2>
+                                    <h2 className="text-lg font-black tracking-tight">Discipline Registry & Mapping</h2>
                                     <p className="text-xs text-[var(--color-text-muted)]">
-                                        Create custom disciplines, assign color tags, and configure folder/workset/parameter mapping.
+                                        Map disciplines directly to your <strong>scoped ACC model files</strong> or define <strong>parameter & category rules</strong>.
                                     </p>
                                 </div>
                                 <button
@@ -311,7 +315,7 @@ const ProjectSettingsPage = () => {
                                             name: 'New Discipline',
                                             code: 'DISC',
                                             color: '#c084fc',
-                                            worksets: [],
+                                            mappedFileUrns: [],
                                             filters: []
                                         };
                                         setGovernance({
@@ -325,13 +329,14 @@ const ProjectSettingsPage = () => {
                                 </button>
                             </div>
 
-                            <div className="space-y-3">
+                            <div className="space-y-4">
                                 {governance.disciplines.map((disc, idx) => (
-                                    <div key={disc.id || idx} className="p-4 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)] flex items-center justify-between gap-4">
-                                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                                            <div className="w-4 h-8 rounded" style={{ backgroundColor: disc.color }} />
-                                            <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2">
+                                    <div key={disc.id || idx} className="p-4 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)]">
+                                        {/* Discipline Header: Name, Code, Color, Delete */}
+                                        <div className="flex items-center justify-between gap-4 pb-3 border-b border-[var(--color-border)]">
+                                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                                                <div className="w-3.5 h-8 rounded" style={{ backgroundColor: disc.color }} />
+                                                <div className="flex items-center gap-2 flex-1">
                                                     <input
                                                         type="text"
                                                         value={disc.name}
@@ -340,39 +345,174 @@ const ProjectSettingsPage = () => {
                                                             updated[idx].name = e.target.value;
                                                             setGovernance({ ...governance, disciplines: updated });
                                                         }}
-                                                        className="font-bold text-sm bg-transparent border-b border-transparent hover:border-[var(--color-border)] focus:border-[var(--color-primary)] outline-none px-1 text-[var(--color-text-base)]"
+                                                        className="font-bold text-sm bg-transparent border-b border-transparent hover:border-[var(--color-border)] focus:border-[var(--color-primary)] outline-none px-1 text-[var(--color-text-base)] min-w-[150px]"
+                                                        placeholder="Discipline Name"
                                                     />
-                                                    <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-muted)]">
-                                                        {disc.code}
-                                                    </span>
+                                                    <input
+                                                        type="text"
+                                                        value={disc.code}
+                                                        onChange={(e) => {
+                                                            const updated = [...governance.disciplines];
+                                                            updated[idx].code = e.target.value.toUpperCase();
+                                                            setGovernance({ ...governance, disciplines: updated });
+                                                        }}
+                                                        className="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-text-muted)] w-16 text-center"
+                                                        placeholder="CODE"
+                                                    />
                                                 </div>
-                                                <div className="text-[11px] text-[var(--color-text-subdued)] mt-0.5">
-                                                    Worksets: {disc.worksets?.join(', ') || 'Auto-classify'}
-                                                </div>
+                                            </div>
+
+                                            <div className="flex items-center gap-2">
+                                                <input
+                                                    type="color"
+                                                    value={disc.color}
+                                                    onChange={(e) => {
+                                                        const updated = [...governance.disciplines];
+                                                        updated[idx].color = e.target.value;
+                                                        setGovernance({ ...governance, disciplines: updated });
+                                                    }}
+                                                    className="w-7 h-7 rounded border-none cursor-pointer bg-transparent"
+                                                    title="Pick discipline color"
+                                                />
+                                                <button
+                                                    onClick={() => {
+                                                        const updated = governance.disciplines.filter((_, i) => i !== idx);
+                                                        setGovernance({ ...governance, disciplines: updated });
+                                                    }}
+                                                    className="p-1.5 text-red-400 hover:text-red-300 hover:bg-red-500/10 rounded"
+                                                    title="Delete discipline"
+                                                >
+                                                    <Trash2 className="w-4 h-4" />
+                                                </button>
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center gap-2">
-                                            <input
-                                                type="color"
-                                                value={disc.color}
-                                                onChange={(e) => {
-                                                    const updated = [...governance.disciplines];
-                                                    updated[idx].color = e.target.value;
-                                                    setGovernance({ ...governance, disciplines: updated });
-                                                }}
-                                                className="w-7 h-7 rounded border-none cursor-pointer bg-transparent"
-                                                title="Pick discipline color tag"
-                                            />
-                                            <button
-                                                onClick={() => {
-                                                    const updated = governance.disciplines.filter((_, i) => i !== idx);
-                                                    setGovernance({ ...governance, disciplines: updated });
-                                                }}
-                                                className="p-1.5 text-red-400 hover:text-red-300 rounded"
-                                            >
-                                                <Trash2 className="w-4 h-4" />
-                                            </button>
+                                        {/* 1. Mapped Scoped Files Section */}
+                                        <div className="mt-3">
+                                            <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-subdued)] mb-2 flex items-center gap-1.5">
+                                                <FileCheck className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                                                <span>1. Map Scoped Model Files</span>
+                                            </div>
+
+                                            {governance.scopes?.length === 0 ? (
+                                                <div className="text-[11px] text-[var(--color-text-muted)] italic p-2 rounded bg-[var(--color-bg-elevated)]">
+                                                    No models scoped in Model Scope tab. Elements will be classified using parameter rules below.
+                                                </div>
+                                            ) : (
+                                                <div className="flex flex-wrap gap-2">
+                                                    {governance.scopes.map(s => {
+                                                        const isMapped = disc.mappedFileUrns?.includes(s.urn) || disc.mappedSources?.includes(s.name);
+                                                        return (
+                                                            <button
+                                                                key={s.urn || s.id}
+                                                                onClick={() => {
+                                                                    const updated = [...governance.disciplines];
+                                                                    const currentList = updated[idx].mappedFileUrns || [];
+                                                                    if (currentList.includes(s.urn)) {
+                                                                        updated[idx].mappedFileUrns = currentList.filter(u => u !== s.urn);
+                                                                    } else {
+                                                                        updated[idx].mappedFileUrns = [...currentList, s.urn];
+                                                                    }
+                                                                    setGovernance({ ...governance, disciplines: updated });
+                                                                }}
+                                                                className={`px-2.5 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 border transition-all ${
+                                                                    isMapped
+                                                                        ? 'bg-[var(--color-primary)]/15 border-[var(--color-primary)] text-[var(--color-text-base)] shadow-sm'
+                                                                        : 'bg-[var(--color-bg-elevated)] border-[var(--color-border)] text-[var(--color-text-muted)] hover:border-[var(--color-text-subdued)]'
+                                                                }`}
+                                                            >
+                                                                <FileCode className="w-3.5 h-3.5" style={{ color: isMapped ? disc.color : undefined }} />
+                                                                <span className="truncate max-w-[200px]">{s.name}</span>
+                                                                {isMapped && <Check className="w-3 h-3 text-[var(--color-primary)]" />}
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        {/* 2. Parameter & Category Classification Rules */}
+                                        <div className="mt-4 pt-3 border-t border-[var(--color-border)]">
+                                            <div className="flex items-center justify-between mb-2">
+                                                <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--color-text-subdued)] flex items-center gap-1.5">
+                                                    <Filter className="w-3.5 h-3.5 text-amber-400" />
+                                                    <span>2. Parameter & Category Rules (Classification Override)</span>
+                                                </div>
+                                                <button
+                                                    onClick={() => {
+                                                        const updated = [...governance.disciplines];
+                                                        const currentFilters = updated[idx].filters || [];
+                                                        updated[idx].filters = [
+                                                            ...currentFilters,
+                                                            { property: 'Category', operator: 'equals', value: 'Walls' }
+                                                        ];
+                                                        setGovernance({ ...governance, disciplines: updated });
+                                                    }}
+                                                    className="text-[11px] text-[var(--color-primary)] font-bold hover:underline flex items-center gap-1"
+                                                >
+                                                    <Plus className="w-3 h-3" /> Add Rule
+                                                </button>
+                                            </div>
+
+                                            {(!disc.filters || disc.filters.length === 0) ? (
+                                                <div className="text-[11px] text-[var(--color-text-subdued)] italic">
+                                                    No property rules defined. Discipline will rely on file mapping.
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-1.5">
+                                                    {disc.filters.map((filter, fIdx) => (
+                                                        <div key={fIdx} className="flex items-center gap-2 p-2 rounded-lg bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-xs">
+                                                            <span className="text-[var(--color-text-muted)] font-mono">Property:</span>
+                                                            <input
+                                                                type="text"
+                                                                value={filter.property}
+                                                                onChange={(e) => {
+                                                                    const updated = [...governance.disciplines];
+                                                                    updated[idx].filters[fIdx].property = e.target.value;
+                                                                    setGovernance({ ...governance, disciplines: updated });
+                                                                }}
+                                                                className="bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded px-2 py-0.5 text-xs text-[var(--color-text-base)] w-28"
+                                                                placeholder="Property"
+                                                            />
+                                                            <select
+                                                                value={filter.operator}
+                                                                onChange={(e) => {
+                                                                    const updated = [...governance.disciplines];
+                                                                    updated[idx].filters[fIdx].operator = e.target.value;
+                                                                    setGovernance({ ...governance, disciplines: updated });
+                                                                }}
+                                                                className="bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded px-2 py-0.5 text-xs text-[var(--color-text-base)]"
+                                                            >
+                                                                <option value="equals">equals</option>
+                                                                <option value="contains">contains</option>
+                                                                <option value="exists">exists</option>
+                                                            </select>
+                                                            <input
+                                                                type="text"
+                                                                value={Array.isArray(filter.value) ? filter.value.join(', ') : (filter.value || '')}
+                                                                onChange={(e) => {
+                                                                    const updated = [...governance.disciplines];
+                                                                    const val = e.target.value.includes(',') ? e.target.value.split(',').map(s => s.trim()) : e.target.value;
+                                                                    updated[idx].filters[fIdx].value = val;
+                                                                    setGovernance({ ...governance, disciplines: updated });
+                                                                }}
+                                                                className="bg-[var(--color-bg-surface)] border border-[var(--color-border)] rounded px-2 py-0.5 text-xs text-[var(--color-text-base)] flex-1 min-w-[120px]"
+                                                                placeholder="Value (e.g. Walls, Doors)"
+                                                            />
+                                                            <button
+                                                                onClick={() => {
+                                                                    const updated = [...governance.disciplines];
+                                                                    updated[idx].filters = updated[idx].filters.filter((_, i) => i !== fIdx);
+                                                                    setGovernance({ ...governance, disciplines: updated });
+                                                                }}
+                                                                className="text-red-400 hover:text-red-300 p-1"
+                                                            >
+                                                                <Trash2 className="w-3.5 h-3.5" />
+                                                            </button>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 ))}
