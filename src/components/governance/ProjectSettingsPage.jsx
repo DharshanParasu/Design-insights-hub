@@ -555,7 +555,11 @@ const ProjectSettingsPage = () => {
                                                     </div>
                                                     <div className="min-w-0">
                                                         <div className="font-bold text-[var(--color-text-base)] truncate">{s.name}</div>
-                                                        <div className="text-[10px] text-[var(--color-text-subdued)] font-mono truncate">{s.urn}</div>
+                                                        <div className="flex items-center gap-2 text-[10px] text-[var(--color-text-subdued)] mt-0.5">
+                                                            {s.version && <span className="font-bold px-1.5 py-0.5 rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border)]">{s.version}</span>}
+                                                            {s.size && <span>{s.size}</span>}
+                                                            <span className="font-mono truncate opacity-60">{s.urn}</span>
+                                                        </div>
                                                     </div>
                                                 </div>
                                                 <button
@@ -1344,20 +1348,33 @@ const ProjectSettingsPage = () => {
                     projectId={projectId}
                     multiSelect={true}
                     onSelect={(selected) => {
-                        const itemsToAdd = Array.isArray(selected) ? selected : [selected];
+                        const rawItems = Array.isArray(selected) ? selected : [selected];
                         const currentScopes = governance.scopes || [];
                         const newScopes = [...currentScopes];
-                        itemsToAdd.forEach(item => {
-                            if (item && !newScopes.some(s => s.urn === item.urn || s.id === item.id)) {
+
+                        rawItems.forEach(item => {
+                            if (!item) return;
+                            const modelData = item.model || item;
+                            const name = modelData.name || modelData.displayName || item.name || 'Model File';
+                            const urn = item.modelUrn || modelData.urn || modelData.versionUrn || modelData.id || item.urn || item.id;
+                            const versionUrn = modelData.versionUrn || item.versionUrn || urn;
+                            const itemId = modelData.id || item.id || `scope-${Date.now()}`;
+
+                            // Ensure uniqueness by URN or name
+                            const alreadyExists = newScopes.some(s => (urn && s.urn === urn) || (name && s.name === name));
+                            if (!alreadyExists) {
                                 newScopes.push({
                                     id: `scope-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-                                    name: item.name || 'Model File',
-                                    type: item.type || 'file',
-                                    urn: item.urn || item.versionUrn || item.id,
-                                    versionUrn: item.versionUrn || item.urn
+                                    name: name,
+                                    type: modelData.type || item.type || 'file',
+                                    urn: urn,
+                                    versionUrn: versionUrn,
+                                    size: modelData.size || item.size,
+                                    version: modelData.version || item.version
                                 });
                             }
                         });
+
                         setGovernance({ ...governance, scopes: newScopes });
                         setShowFileExplorer(false);
                     }}
