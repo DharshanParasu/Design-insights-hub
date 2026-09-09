@@ -1,0 +1,653 @@
+@import"https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap";
+
+:root {
+  /* VoltFlow Premium Theme Variables */
+
+  /* Core Colors */
+  --color-bg-base: #030508;
+  /* Deep dark background */
+  --color-bg-elevated: #0f1218;
+  /* Solid elevated background */
+  --color-bg-surface: #111622;
+  /* Crisp elevated dark surface */
+  --color-bg-highlight: #1a1e26;
+  --color-bg-press: #242a35;
+  --color-bg-subtle: #0a0c10;
+  --color-hover: #1a1e26;
+  /* Using highlight as base hover */
+  --color-hover-text: #ccf655;
+  /* Lime-400 accent on hover */
+
+  /* Text */
+  --color-text-base: #ffffff;
+  --color-text-subdued: #a1a1aa;
+  /* Zinc-400 */
+  --color-text-bright: #ffffff;
+
+  /* Accents */
+  --color-primary: #ccf655;
+  /* Signature Lime */
+  --color-primary-hover: #d9f99d;
+  --color-primary-dark: #84cc16;
+  --color-primary-fg: #000000;
+  --color-primary-text: #000000;
+
+  --color-accent-blue: #3ecdff;
+  /* Cyber Cyan */
+  --color-accent-purple: #9d4edd;
+  --color-accent-pink: #ec4899;
+  --color-accent-orange: #f59e0b;
+
+  /* Borders */
+  --color-border: rgba(255, 255, 255, 0.1);
+  --color-border-subtle: rgba(255, 255, 255, 0.05);
+
+  /* Gradients */
+  --gradient-primary: linear-gradient(135deg, #ccf655 0%, #3ecdff 100%);
+  --gradient-purple: linear-gradient(135deg, #9d4edd 0%, #ec4899 100%);
+  --gradient-blue: linear-gradient(135deg, #3ecdff 0%, #ccf655 100%);
+
+  /* Spacing */
+  --spacing-xs: 4px;
+  --spacing-sm: 8px;
+  --spacing-md: 16px;
+  --spacing-lg: 24px;
+  --spacing-xl: 32px;
+  --spacing-2xl: 48px;
+  --spacing-3xl: 64px;
+
+  /* Radius */
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-full: 9999px;
+
+  /* Shadows (with colored glows) */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.6);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.7);
+  --shadow-xl: 0 20px 50px rgba(0, 0, 0, 0.8);
+
+  /* Transitions */
+  --transition-fast: .15s ease-out;
+  --transition-base: .3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  --transition-slow: .5s ease;
+
+  /* Fonts */
+  --font-sans: "Inter", -apple-system, sans-serif;
+  --font-display: "Outfit", sans-serif;
+
+  /* Typography */
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-base: 16px;
+  /* Bumped up for readability */
+  --font-size-lg: 18px;
+  --font-size-xl: 24px;
+  --font-size-2xl: 32px;
+  --font-size-3xl: 48px;
+  --font-size-4xl: 64px;
+
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-black: 900;
+
+  /* Z-Index */
+  --z-base: 1;
+  --z-dropdown: 1000;
+  --z-sticky: 1020;
+  --z-fixed: 1030;
+  --z-modal: 1050;
+}
+
+*,
+*:before,
+*:after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0
+}
+
+html {
+  font-size: 16px;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-normal);
+  line-height: 1.6;
+  color: var(--color-text-base);
+  background-color: var(--color-bg-base);
+  background-image: radial-gradient(at 0% 0%, rgba(204, 246, 85, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 0%, rgba(62, 205, 255, 0.08) 0px, transparent 50%),
+    radial-gradient(at 100% 100%, rgba(157, 78, 221, 0.08) 0px, transparent 50%);
+  background-attachment: fixed;
+  overflow-x: hidden
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: var(--font-weight-bold);
+  line-height: 1.2;
+  margin: 0;
+  color: var(--color-text-base);
+  font-family: var(--font-display);
+}
+
+/* Eva Icon Global Fix */
+
+
+h1 {
+  font-size: var(--font-size-4xl);
+  font-weight: var(--font-weight-black)
+}
+
+h2 {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold)
+}
+
+h3 {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold)
+}
+
+h4 {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold)
+}
+
+h5 {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold)
+}
+
+h6 {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold)
+}
+
+p {
+  margin: 0;
+  color: var(--color-text-subdued)
+}
+
+a {
+  color: var(--color-text-base);
+  text-decoration: none;
+  transition: color var(--transition-fast)
+}
+
+a:hover {
+  color: var(--color-primary)
+}
+
+.flex {
+  display: flex
+}
+
+.flex-col {
+  flex-direction: column
+}
+
+.items-center {
+  align-items: center
+}
+
+.justify-between {
+  justify-content: space-between
+}
+
+.gap-sm {
+  gap: var(--spacing-sm)
+}
+
+.gap-md {
+  gap: var(--spacing-md)
+}
+
+.gap-lg {
+  gap: var(--spacing-lg)
+}
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--spacing-sm);
+  padding: 10px 24px;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  transition: all var(--transition-base);
+  white-space: nowrap;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  font-family: var(--font-display);
+}
+
+.btn:active {
+  transform: scale(.96)
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: #000;
+}
+
+.btn-primary:hover {
+  background: var(--color-primary-hover);
+  transform: scale(1.04);
+  box-shadow: 0 0 25px rgba(204, 246, 85, 0.6);
+}
+
+/* Light mode: white text on indigo button */
+:root[data-theme="light"] .btn-primary {
+  color: #ffffff;
+}
+
+:root[data-theme="light"] .btn-primary:hover {
+  box-shadow: 0 0 15px rgba(63, 50, 241, 0.4);
+}
+
+.btn-secondary {
+  background: transparent;
+  color: var(--color-text-base);
+  border: 1px solid var(--color-border)
+}
+
+.btn-secondary:hover {
+  border-color: var(--color-text-base);
+  background: var(--color-bg-highlight)
+}
+
+.btn-icon {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-highlight);
+  color: var(--color-text-base);
+  border: none;
+  cursor: pointer;
+  transition: all var(--transition-base);
+  display: flex;
+  align-items: center;
+  justify-content: center
+}
+
+.btn-icon:hover {
+  background: var(--color-bg-press);
+  transform: scale(1.06)
+}
+
+.card {
+  background: var(--color-bg-elevated);
+  border-radius: var(--radius-lg);
+  padding: var(--spacing-lg);
+  transition: all var(--transition-base);
+  border: 1px solid var(--color-border);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.card:hover {
+  background: var(--color-bg-highlight);
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.card-interactive {
+  cursor: pointer
+}
+
+.card-interactive:hover {
+  background: var(--color-bg-press);
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-lg)
+}
+
+.input {
+  width: 100%;
+  padding: 12px 16px;
+  font-size: var(--font-size-base);
+  font-family: var(--font-sans);
+  color: var(--color-text-base);
+  background: var(--color-bg-highlight);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  transition: all var(--transition-base)
+}
+
+.input:hover {
+  background: var(--color-bg-press)
+}
+
+.input:focus {
+  outline: none;
+  border-color: var(--color-text-base);
+  background: var(--color-bg-press)
+}
+
+.input::placeholder {
+  color: var(--color-text-subdued)
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  border-radius: var(--radius-full);
+  background: var(--color-bg-press);
+  color: var(--color-text-subdued);
+  text-transform: uppercase;
+  letter-spacing: .1em
+}
+
+@keyframes fadeIn {
+  0% {
+    opacity: 0
+  }
+
+  to {
+    opacity: 1
+  }
+}
+
+@keyframes slideUp {
+  0% {
+    opacity: 0;
+    transform: translateY(20px)
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0)
+  }
+}
+
+@keyframes scaleIn {
+  0% {
+    opacity: 0;
+    transform: scale(.95)
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1)
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn var(--transition-base) ease-out
+}
+
+.animate-slide-up {
+  animation: slideUp var(--transition-base) ease-out
+}
+
+.animate-scale-in {
+  animation: scaleIn var(--transition-base) ease-out
+}
+
+::-webkit-scrollbar {
+  width: 12px;
+  height: 12px
+}
+
+::-webkit-scrollbar-track {
+  background: var(--color-bg-base)
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-bg-press);
+  border-radius: 6px;
+  border: 3px solid var(--color-bg-base)
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-border)
+}
+
+.spinner-sm {
+  width: 16px;
+  height: 16px;
+  border: 2px solid rgba(255, 255, 255, .1);
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin .8s linear infinite
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg)
+  }
+}
+
+@media(max-width:1024px) {
+  html {
+    font-size: 14px
+  }
+}
+
+@media(max-width:768px) {
+  html {
+    font-size: 13px
+  }
+}
+
+.react-grid-layout {
+  position: relative;
+  transition: height 0.25s ease;
+}
+
+/* Smooth transitions for grid items rearranging */
+.react-grid-item {
+  transition: transform 0.18s ease, width 0.18s ease, height 0.18s ease !important;
+}
+
+.react-grid-item img {
+  pointer-events: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.react-grid-item.cssTransforms {
+  transition: transform 0.18s ease, width 0.18s ease, height 0.18s ease !important;
+}
+
+/* Actively dragging: disable transitions, add lift effect */
+.react-grid-item.react-draggable-dragging {
+  transition: none !important;
+  z-index: 100;
+  will-change: transform;
+  opacity: 0.92;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.15);
+  border-radius: var(--radius-md);
+}
+
+/* Actively resizing: disable transitions */
+.react-grid-item.resizing {
+  transition: none !important;
+  z-index: 10;
+  will-change: width, height;
+}
+
+.react-grid-item.dropping {
+  visibility: hidden;
+}
+
+/* Drop placeholder: branded dashed outline */
+.react-grid-item.react-grid-placeholder {
+  background: var(--color-primary) !important;
+  opacity: 0.12 !important;
+  border: 2px dashed var(--color-primary) !important;
+  border-radius: var(--radius-md) !important;
+  transition-duration: 0.15s;
+  z-index: 2;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.react-grid-item.react-grid-placeholder.placeholder-resizing {
+  transition: none;
+}
+
+/* Resize handles: hidden by default, reveal on hover */
+.react-grid-item>.react-resizable-handle {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.react-grid-item:hover>.react-resizable-handle {
+  opacity: 0.6;
+}
+
+.react-grid-item>.react-resizable-handle:after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 5px;
+  height: 5px;
+  border-right: 2px solid var(--color-text-subdued);
+  border-bottom: 2px solid var(--color-text-subdued);
+}
+
+.react-resizable-hide>.react-resizable-handle {
+  display: none;
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-sw {
+  bottom: 0;
+  left: 0;
+  cursor: sw-resize;
+  transform: rotate(90deg);
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-se {
+  bottom: 0;
+  right: 0;
+  cursor: se-resize;
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-nw {
+  top: 0;
+  left: 0;
+  cursor: nw-resize;
+  transform: rotate(180deg);
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-ne {
+  top: 0;
+  right: 0;
+  cursor: ne-resize;
+  transform: rotate(270deg);
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-w,
+.react-grid-item>.react-resizable-handle.react-resizable-handle-e {
+  top: 50%;
+  margin-top: -10px;
+  cursor: ew-resize;
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-w {
+  left: 0;
+  transform: rotate(135deg);
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-e {
+  right: 0;
+  transform: rotate(315deg);
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-n,
+.react-grid-item>.react-resizable-handle.react-resizable-handle-s {
+  left: 50%;
+  margin-left: -10px;
+  cursor: ns-resize;
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-n {
+  top: 0;
+  transform: rotate(225deg);
+}
+
+.react-grid-item>.react-resizable-handle.react-resizable-handle-s {
+  bottom: 0;
+  transform: rotate(45deg);
+}
+
+/* Light Theme Overrides */
+:root[data-theme="light"] {
+  --color-bg-base: #f8fafc;
+  --color-bg-elevated: #ffffff;
+  --color-bg-surface: #ffffff;
+  --color-bg-highlight: #f1f5f9;
+  --color-bg-press: #e2e8f0;
+  --color-bg-subtle: #ffffff;
+  --color-hover: #f1f5f9;
+  /* Using highlight as base hover */
+  --color-hover-text: #3F32F1;
+  /* Indigo accent on hover */
+
+  --color-text-base: #1e293b;
+  --color-text-muted: #475569;
+  --color-text-subdued: #64748b;
+  --color-text-bright: #0f172a;
+
+  --color-border: #e2e8f0;
+  --color-border-subtle: #f1f5f9;
+
+  /* Primary accent: indigo in light mode (lime in dark) */
+  --color-primary: #3F32F1;
+  --color-primary-hover: #4F46E5;
+  --color-primary-fg: #ffffff;
+  --color-primary-text: #ffffff;
+
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(15, 23, 42, 0.1);
+  --shadow-lg: 0 10px 15px -3px rgba(15, 23, 42, 0.1);
+}
+
+/* Ensure body transitions match theme change */
+body {
+  transition: background-color 0.25s, color 0.25s;
+}
+
+/* ── Forge Viewer Canvas Fix ───────────────────────────────────────────────────
+   The APS/Forge viewer injects a canvas with explicit pixel width/height set
+   via JS. Without this, the canvas overflows when the grid card is resized
+   smaller. We cap it to the container dimensions and hide any overflow.
+   The viewer also calls viewer.resize() via ResizeObserver so the 3D scene
+   always redraws at the correct dimensions.
+*/
+.adsk-viewing-viewer {
+  width: 100% !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  position: relative !important;
+}
+
+.adsk-viewing-viewer canvas {
+  max-width: 100% !important;
+  max-height: 100% !important;
+  display: block;
+}

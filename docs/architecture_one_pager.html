@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architecture Overview | Design Insights Hub</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #f8fafc;
+            --color-primary: #4f46e5;
+            --color-secondary: #0ea5e9;
+            --color-accent: #8b5cf6;
+            --color-text: #0f172a;
+            --color-text-muted: #64748b;
+            --radius-xl: 32px;
+            --radius-lg: 18px;
+            --shadow: 0 10px 40px rgba(79, 70, 229, 0.05);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: var(--color-bg); color: var(--color-text); font-family: 'Inter', sans-serif; line-height: 1.6; padding: 80px 24px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+
+        header { text-align: center; margin-bottom: 60px; }
+        .badge { background: #ecfccb; color: #3f6212; padding: 6px 14px; border-radius: 20px; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 16px; display: inline-block; }
+        h1 { font-family: 'Outfit', sans-serif; font-size: 3.2rem; font-weight: 800; margin-bottom: 12px; }
+        h1 span { color: var(--color-primary); }
+        .subtitle { font-size: 1.2rem; color: var(--color-text-muted); max-width: 800px; margin: 0 auto; }
+
+        /* Structural Core */
+        .system-structural-view {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 24px;
+            margin-bottom: 60px;
+        }
+
+        .tier-card {
+            background: #fff;
+            border: 1px solid #e2e8f0;
+            border-radius: var(--radius-xl);
+            padding: 32px;
+            box-shadow: var(--shadow);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .tier-header { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #94a3b8; margin-bottom: 4px; }
+        .tier-title { font-family: 'Outfit', sans-serif; font-size: 1.5rem; font-weight: 700; margin-bottom: 16px; border-bottom: 2px solid #f1f5f9; padding-bottom: 12px; }
+
+        .feature-item { margin-bottom: 24px; }
+        .feature-item strong { display: block; font-size: 1rem; color: #1e293b; margin-bottom: 4px; }
+        .feature-item p { font-size: 0.85rem; color: var(--color-text-muted); line-height: 1.4; }
+
+        /* Security & Observability Section */
+        .enterprise-pillars {
+            background: #0f172a;
+            color: #fff;
+            border-radius: var(--radius-xl);
+            padding: 56px;
+            margin-bottom: 60px;
+            display: grid;
+            grid-template-columns: 1.2fr 1.5fr;
+            gap: 60px;
+            align-items: flex-start;
+        }
+
+        .sec-content h2 { font-family: 'Outfit', sans-serif; font-size: 2.2rem; font-weight: 700; margin-bottom: 24px; color: #c7d2fe; }
+        .sec-content p { font-size: 1.1rem; color: #94a3b8; margin-bottom: 32px; }
+
+        .sec-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+        .sec-node { display: flex; flex-direction: column; gap: 8px; }
+        .sec-node span { font-size: 1.5rem; }
+        .sec-node strong { font-size: 0.95rem; color: #fff; }
+        .sec-node p { font-size: 0.8rem; color: #64748b; margin: 0; }
+
+        /* Info Cards */
+        .info-cards { display: grid; grid-template-columns: 1fr; gap: 16px; }
+        .info-card { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-lg); padding: 20px; }
+        .info-card span { display: block; font-size: 0.7rem; font-weight: 800; color: #64748b; text-transform: uppercase; margin-bottom: 12px; }
+        .info-card strong { font-size: 1.1rem; color: #38bdf8; display: block; margin-bottom: 4px; }
+        .info-card p { font-size: 0.8rem; color: #94a3b8; }
+
+        .pill-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 40px; justify-content: center; }
+        .pill { background: #fff; border: 1px solid #e2e8f0; padding: 8px 18px; border-radius: 12px; font-size: 0.8rem; font-weight: 700; color: #475569; }
+
+        @media (max-width: 1000px) {
+            .system-structural-view, .enterprise-pillars { grid-template-columns: 1fr; }
+            .enterprise-pillars { padding: 40px 24px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <span class="badge" style="background: #e0e7ff; color: #4338ca;">Company Design Insights</span>
+            <h1>Design Insights <span>Hub</span></h1>
+            <p class="subtitle">A unified platform reporting insights on Model Checker and 4D/5D/6D data, with persona-customized dashboards built for specific use cases.</p>
+        </header>
+
+        <!-- Structural Tiers -->
+        <main class="system-structural-view">
+            <!-- TIER 1 -->
+            <section class="tier-card">
+                <div>
+                    <span class="tier-header">Tier 1</span>
+                    <h2 class="tier-title" style="color: var(--color-secondary);">Web Application Tier</h2>
+                </div>
+                <div class="feature-item">
+                    <strong>React Intelligence Shell</strong>
+                    <p>Web Application utilizing React v18 for sub-second widget updates and modular aggregation.</p>
+                </div>
+                <div class="feature-item">
+                    <strong>APS Multi-Model Viewer</strong>
+                    <p>High-performance client aggregation layer for unified project visualization and 3D data binding.</p>
+                </div>
+            </section>
+
+            <!-- TIER 2 -->
+            <section class="tier-card">
+                <div>
+                    <span class="tier-header">Tier 2</span>
+                    <h2 class="tier-title" style="color: var(--color-primary);">Logic & Orchestration</h2>
+                </div>
+                <div class="feature-item">
+                    <strong>API Orchestration Hub</strong>
+                    <p>Express.js gateway managing 7-step data lifecycle, secure routing, and bi-directional events.</p>
+                </div>
+                <div class="feature-item">
+                    <strong>Property Discovery Service</strong>
+                    <p>Proprietary kernel for deep metadata scanning, utilizing specialized Discovery and Session Caches.</p>
+                </div>
+            </section>
+
+            <!-- TIER 3 -->
+            <section class="tier-card">
+                <div>
+                    <span class="tier-header">Tier 3</span>
+                    <h2 class="tier-title" style="color: var(--color-accent);">Cloud Infrastructure</h2>
+                </div>
+                <div class="feature-item">
+                    <strong>Azure App Service Environment</strong>
+                    <p>Scalable hosting protected by Azure Front Door (WAF) to ensure high availability and L7 protection.</p>
+                </div>
+                <div class="feature-item">
+                    <strong>Unified Observability Stack</strong>
+                    <p>Azure App Insights integration for distributed tracing, error telemetry, and performance profiling.</p>
+                </div>
+            </section>
+        </main>
+
+        <!-- Enterprise Pillars (Security & Performance) -->
+        <section class="enterprise-pillars">
+            <div class="sec-content">
+                <h2>Enterprise Foundations</h2>
+                <p>Designed for the Company ecosystem with a focus on zero-trust security and sub-second discovery performance.</p>
+                
+                <div class="sec-grid">
+                    <div class="sec-node">
+                        <span>🛡️</span>
+                        <strong>Edge Projection</strong>
+                        <p>Azure Front Door (WAF) enforces L7 policies and DDoS protection at the network edge.</p>
+                    </div>
+                    <div class="sec-node">
+                        <span>🔐</span>
+                        <strong>Vault Isolation</strong>
+                        <p>Managed Identity (pass-less) access to Key Vault eliminates credential exposure in code.</p>
+                    </div>
+                    <div class="sec-node">
+                        <span>⚡</span>
+                        <strong>Dual-Layer Cache</strong>
+                        <p>Token Store (Session) and Discovery Cache (Data) optimize latency for heavy BIM queries.</p>
+                    </div>
+                    <div class="sec-node">
+                        <span>📈</span>
+                        <strong>Full Observability</strong>
+                        <p>Deeper monitoring with App Insights for real-time alerting and user-journey tracing.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="info-cards">
+                <div class="info-card">
+                    <span>Edge Security</span>
+                    <strong>Azure Front Door / WAF</strong>
+                    <p>DDoS protection and SSL termination at the global edge.</p>
+                </div>
+                <div class="info-card">
+                    <span>Identity Federation</span>
+                    <strong>Multi-Factor Authenticated</strong>
+                    <p>Entra ID SSO combined with 3-Legged Autodesk Login.</p>
+                </div>
+                <div class="info-card" style="border-color: rgba(190, 242, 100, 0.4);">
+                    <span>Performance Engine</span>
+                    <strong>Secure Token Store</strong>
+                    <p>Persistent session management for long-running workflows.</p>
+                </div>
+            </div>
+        </section>
+
+        <div class="pill-row">
+            <div class="pill">React v18</div>
+            <div class="pill">Node.js</div>
+            <div class="pill">AEC Data Model</div>
+            <div class="pill">GraphQL</div>
+            <div class="pill">Azure WAF</div>
+            <div class="pill">App Insights</div>
+            <div class="pill">APS SDK</div>
+        </div>
+
+        <footer style="text-align: center; color: #94a3b8; font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em; margin-top: 60px;">
+            &copy; 2026 Company | Solution Architecture | High-Fidelity Overview
+        </footer>
+    </div>
+</body>
+</html>

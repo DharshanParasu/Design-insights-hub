@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Design Insights Hub — Multi-Level Visual Builder Demo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@latest/dist/umd/lucide.js"></script>
+    <style>
+        :root {
+            --bg-base: #030508;
+            --bg-elevated: #11141a;
+            --bg-surface: #181d26;
+            --bg-card: #141822;
+            --text-base: #f8fafc;
+            --text-muted: #94a3b8;
+            --text-subdued: #64748b;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(255, 255, 255, 0.18);
+            --primary: #84cc16; /* Lime */
+            --primary-glow: rgba(132, 204, 22, 0.2);
+            --accent-blue: #38bdf8;
+            --accent-orange: #fb923c;
+            --accent-purple: #c084fc;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --success: #10b981;
+            --radius: 12px;
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5), 0 8px 10px -6px rgba(0, 0, 0, 0.4);
+        }
+
+        [data-theme="light"] {
+            --bg-base: #f1f5f9;
+            --bg-elevated: #ffffff;
+            --bg-surface: #f8fafc;
+            --bg-card: #ffffff;
+            --text-base: #0f172a;
+            --text-muted: #475569;
+            --text-subdued: #64748b;
+            --border: rgba(0, 0, 0, 0.1);
+            --border-hover: rgba(0, 0, 0, 0.2);
+            --primary: #65a30d;
+            --primary-glow: rgba(101, 163, 13, 0.15);
+            --shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-base);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+            transition: background 0.3s, color 0.3s;
+        }
+
+        /* Top App Bar */
+        header {
+            height: 64px;
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 24px;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .logo-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 34px;
+            height: 34px;
+            background: linear-gradient(135deg, #84cc16, #10b981);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #000;
+            font-weight: 800;
+            font-size: 16px;
+            box-shadow: 0 0 15px var(--primary-glow);
+        }
+
+        .logo-text {
+            font-size: 16px;
+            font-weight: 700;
+            letter-spacing: -0.3px;
+        }
+
+        .project-badge {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .project-badge:hover {
+            border-color: var(--border-hover);
+            color: var(--text-base);
+        }
+
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .mode-toggle {
+            background: var(--bg-surface);
+            border: 1px solid var(--border);
+            padding: 4px;
+            border-radius: 10px;
+            display: flex;
+            gap: 4px;
+        }
+
+        .mode-btn {
+            padding: 6px 14px;
+            border-radius: 7px;
+            border: none;
+            background: transparent;
+            color: var(--text-muted);
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: all 0.2s;
+        }
+
+        .mode-btn.active {
+            background: var(--primary);
+            color: #000000;
+        }
+
+        .btn {
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg-surface);
+            color: var(--text-base);
+            font-size: 13px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: var(--border-hover);
+        }
+
+        .btn-primary {
+            background: var(--primary);
+            color: #000;
+            border: none;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        /* Scope Slicer Hierarchy Bar */
+        .slicer-bar {
+            background: var(--bg-elevated);
+            border-bottom: 1px solid var(--border);
+            padding: 10px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .slicer-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .slicer-label {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-subdued);
+            margin-right: 4px;
+        }
+
+        .slicer-pill {
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            border: 1px solid var(--border);
+            background: var(--bg-surface);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .slicer-pill:hover {
+            border-color: var(--border-hover);
+            color: var(--text-base);
+            transform: translateY(-1px);
+        }
+
+        .slicer-pill.active {
+            background: var(--bg-card);
+            border-color: var(--primary);
+            color: var(--text-base);
+            box-shadow: 0 0 12px var(--primary-glow);
+        }
+
+        .slicer-pill .count {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 2px 7px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Main Workspace Layout */
+        .workspace {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 122px);
+            position: relative;
+        }
+
+        /* Left Widget Drawer (Builder Mode Only) */
+        .widget-drawer {
+            width: 280px;
+            background: var(--bg-elevated);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 16px;
+            gap: 16px;
+            overflow-y: auto;
+            transition: transform 0.3s;
+        }
+
+        .widget-drawer.hidden {
+            display: none;
+        }
+
+        .drawer-title {
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-subdued);
+        }
+
+        .draggable-item {
+            padding: 12px;
+            background: var(--bg-surface);
+            border: 1px dashed var(--border);
+            border-radius: 10px;
+            cursor: grab;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .draggable-item:hover {
+            border-color: var(--primary);
+            background: var(--bg-card);
+            transform: translateX(3px);
+        }
+
+        .draggable-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        /* Canvas Dashboard Area */
+        .dashboard-canvas {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: grid;
+            grid-template-columns: repeat(12, 1fr);
+            gap: 16px;
+            align-content: start;
+        }
+
+        /* Card / Widget Base */
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            box-shadow: var(--shadow);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .card:hover {
+            border-color: var(--border-hover);
+        }
+
+        .card-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .card-title {
+            font-size: 14px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-tag {
+            font-size: 11px;
+            font-weight: 600;
+            padding: 2px 8px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.06);
+            color: var(--text-muted);
+        }
+
+        /* Grid Placements */
+        .col-12 { grid-column: span 12; }
+        .col-8 { grid-column: span 8; }
+        .col-7 { grid-column: span 7; }
+        .col-6 { grid-column: span 6; }
+        .col-5 { grid-column: span 5; }
+        .col-4 { grid-column: span 4; }
+        .col-3 { grid-column: span 3; }
+
+        /* Widget: 3D Federated Viewer */
+        .viewer-container {
+            height: 480px;
+            background: #000;
+            border-radius: 10px;
+            position: relative;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+
+        #webgl-canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .viewer-toolbar {
+            position: absolute;
+            top: 12px;
+            left: 12px;
+            background: rgba(17, 20, 26, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            padding: 6px 12px;
+            border-radius: 8px;
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+
+        .viewer-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .viewer-btn.active {
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--text-base);
+        }
+
+        .viewer-legend {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            background: rgba(17, 20, 26, 0.85);
+            backdrop-filter: blur(8px);
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 11px;
+            display: flex;
+            gap: 16px;
+            z-index: 10;
+        }
+
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+
+        /* Widget: Donut / Scorecard */
+        .score-donut-wrapper {
+            display: flex;
+            align-items: center;
+            justify-content: space-around;
+            padding: 10px 0;
+        }
+
+        .donut-circle {
+            width: 110px;
+            height: 110px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .donut-value {
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: -1px;
+        }
+
+        .donut-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .stat-line {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 13px;
+        }
+
+        /* Widget: Target Guardrails */
+        .guardrail-row {
+            padding: 12px;
+            background: var(--bg-surface);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .guardrail-row:hover {
+            border-color: var(--border-hover);
+            transform: translateY(-1px);
+        }
+
+        .guardrail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+            margin-bottom: 6px;
+        }
+
+        .progress-bar-bg {
+            height: 8px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .badge-breach {
+            background: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        .badge-safe {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            font-size: 10px;
+            font-weight: 700;
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+
+        /* Issue Inspection Table */
+        .issue-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+
+        .issue-table th {
+            text-align: left;
+            padding: 8px 12px;
+            color: var(--text-subdued);
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 10px;
+            letter-spacing: 0.5px;
+        }
+
+        .issue-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+
+        .issue-table tr:hover td {
+            background: var(--bg-surface);
+            color: var(--text-base);
+        }
+
+        .btn-inspect {
+            padding: 4px 8px;
+            border-radius: 6px;
+            background: rgba(56, 189, 248, 0.12);
+            color: var(--accent-blue);
+            border: 1px solid rgba(56, 189, 248, 0.3);
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            transition: all 0.2s;
+        }
+
+        .btn-inspect:hover {
+            background: var(--accent-blue);
+            color: #000;
+        }
+
+        /* Guided Info Banner */
+        .guided-banner {
+            background: linear-gradient(135deg, rgba(132, 204, 22, 0.08), rgba(56, 189, 248, 0.08));
+            border: 1px solid rgba(132, 204, 22, 0.25);
+            border-radius: var(--radius);
+            padding: 16px 20px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            grid-column: span 12;
+        }
+
+        .banner-content {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .banner-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: var(--primary);
+            color: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+            font-weight: 800;
+            flex-shrink: 0;
+        }
+
+        .banner-text h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 3px;
+        }
+
+        .banner-text p {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* Mini Chart Bars */
+        .bar-chart-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            padding: 6px 8px;
+            border-radius: 6px;
+            transition: background 0.2s;
+        }
+
+        .bar-chart-row:hover {
+            background: var(--bg-surface);
+        }
+
+        .bar-chart-label {
+            width: 100px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .bar-chart-track {
+            flex: 1;
+            height: 20px;
+            background: var(--bg-surface);
+            border-radius: 4px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .bar-chart-fill {
+            height: 100%;
+            border-radius: 4px;
+            display: flex;
+            align-items: center;
+            padding-left: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            color: #000;
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header Navigation -->
+    <header>
+        <div class="logo-group">
+            <div class="logo-icon">D</div>
+            <div>
+                <div class="logo-text">Design Insights Hub</div>
+                <div style="font-size: 10px; color: var(--primary); font-weight: 700; text-transform: uppercase;">Visual Multi-Level Builder</div>
+            </div>
+            <div class="project-badge" id="projectPicker">
+                <i data-lucide="folder-git-2" style="width: 14px;"></i>
+                <span>Snowdon Towers Phase 2</span>
+                <i data-lucide="chevron-down" style="width: 14px;"></i>
+            </div>
+        </div>
+
+        <div class="header-actions">
+            <!-- Mode Switcher -->
+            <div class="mode-toggle">
+                <button class="mode-btn active" id="btnViewMode" onclick="setMode('view')">
+                    <i data-lucide="eye" style="width: 14px;"></i> View Mode
+                </button>
+                <button class="mode-btn" id="btnBuilderMode" onclick="setMode('builder')">
+                    <i data-lucide="layout-grid" style="width: 14px;"></i> Builder Mode
+                </button>
+            </div>
+
+            <button class="btn" onclick="toggleTheme()" title="Toggle Dark/Light Theme">
+                <i data-lucide="moon" id="themeIcon" style="width: 15px;"></i>
+            </button>
+
+            <button class="btn btn-primary" onclick="alert('Dashboard configuration saved to ACC!')">
+                <i data-lucide="save" style="width: 15px;"></i> Save Setup
+            </button>
+        </div>
+    </header>
+
+    <!-- Global Scope Slicer (The Multi-Level Hierarchy Filter) -->
+    <div class="slicer-bar">
+        <div class="slicer-group">
+            <span class="slicer-label"><i data-lucide="layers" style="width: 12px; display: inline; vertical-align: middle;"></i> Slicer Level:</span>
+            
+            <button class="slicer-pill active" id="pill-all" onclick="selectLevel('all')">
+                <span>🌐 Whole Project</span>
+                <span class="count">6 Models</span>
+            </button>
+
+            <button class="slicer-pill" id="pill-arch" onclick="selectLevel('arch')">
+                <span style="color: var(--accent-blue);">🏛️ Architecture</span>
+                <span class="count">2 Models</span>
+            </button>
+
+            <button class="slicer-pill" id="pill-struct" onclick="selectLevel('struct')">
+                <span style="color: var(--accent-orange);">⚙️ Structure</span>
+                <span class="count">2 Models</span>
+            </button>
+
+            <button class="slicer-pill" id="pill-mep" onclick="selectLevel('mep')">
+                <span style="color: var(--primary);">🔧 MEP Services</span>
+                <span class="count">2 Models</span>
+            </button>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-muted);">
+            <span>Milestone:</span>
+            <span style="font-weight: 700; color: var(--text-base); background: var(--bg-surface); padding: 4px 10px; border-radius: 6px; border: 1px solid var(--border);">
+                📅 DD Submission (15 Jan 2027 · 67d left)
+            </span>
+        </div>
+    </div>
+
+    <!-- Workspace -->
+    <div class="workspace">
+
+        <!-- Left Widget Drawer (Visible only in Builder Mode) -->
+        <div class="widget-drawer hidden" id="widgetDrawer">
+            <div class="drawer-title">Drag New Widgets</div>
+            
+            <div class="draggable-item" onclick="alert('Drag onto canvas!')">
+                <div class="draggable-icon" style="background: rgba(132, 204, 22, 0.15); color: var(--primary);">
+                    <i data-lucide="shield-check" style="width: 16px;"></i>
+                </div>
+                <div>
+                    <div>Health Scorecard</div>
+                    <div style="font-size: 11px; color: var(--text-subdued);">Rule Compliance 0-100%</div>
+                </div>
+            </div>
+
+            <div class="draggable-item" onclick="alert('Drag onto canvas!')">
+                <div class="draggable-icon" style="background: rgba(251, 146, 60, 0.15); color: var(--accent-orange);">
+                    <i data-lucide="gauge" style="width: 16px;"></i>
+                </div>
+                <div>
+                    <div>Target Guardrail</div>
+                    <div style="font-size: 11px; color: var(--text-subdued);">Volume/Carbon Limit</div>
+                </div>
+            </div>
+
+            <div class="draggable-item" onclick="alert('Drag onto canvas!')">
+                <div class="draggable-icon" style="background: rgba(56, 189, 248, 0.15); color: var(--accent-blue);">
+                    <i data-lucide="git-compare" style="width: 16px;"></i>
+                </div>
+                <div>
+                    <div>Model Version Diff</div>
+                    <div style="font-size: 11px; color: var(--text-subdued);">v3 vs v4 Issue Tracker</div>
+                </div>
+            </div>
+
+            <div class="draggable-item" onclick="alert('Drag onto canvas!')">
+                <div class="draggable-icon" style="background: rgba(192, 132, 252, 0.15); color: var(--accent-purple);">
+                    <i data-lucide="box" style="width: 16px;"></i>
+                </div>
+                <div>
+                    <div>Federated 3D Viewer</div>
+                    <div style="font-size: 11px; color: var(--text-subdued);">Multi-model scene</div>
+                </div>
+            </div>
+
+            <div class="draggable-item" onclick="alert('Drag onto canvas!')">
+                <div class="draggable-icon" style="background: rgba(255, 255, 255, 0.1); color: var(--text-base);">
+                    <i data-lucide="table" style="width: 16px;"></i>
+                </div>
+                <div>
+                    <div>Issues Data Grid</div>
+                    <div style="font-size: 11px; color: var(--text-subdued);">Click-to-Inspect table</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Canvas Dashboard Area -->
+        <div class="dashboard-canvas" id="dashboardCanvas">
+
+            <!-- Interactive Guide Banner -->
+            <div class="guided-banner">
+                <div class="banner-content">
+                    <div class="banner-icon">💡</div>
+                    <div class="banner-text">
+                        <h4>Multi-Level Interactive Concept Demo</h4>
+                        <p id="guideHint">Currently showing <strong>Whole Project (6 Models)</strong>. Click <strong>Architecture</strong> or <strong>Structure</strong> in the top slicer to see all widgets and the 3D model auto-filter seamlessly!</p>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn" style="font-size: 11px;" onclick="cycleLevel()">⚡ Auto-Cycle Levels</button>
+                </div>
+            </div>
+
+            <!-- CARD 1: Model Health / Data Compliance Widget -->
+            <div class="card col-4">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i data-lucide="shield-check" style="color: var(--primary); width: 18px;"></i>
+                        <span id="healthCardTitle">Project Data Health</span>
+                    </div>
+                    <span class="card-tag" id="healthScopeTag">All Models</span>
+                </div>
+                <div class="score-donut-wrapper">
+                    <div class="donut-circle">
+                        <svg width="110" height="110" style="transform: rotate(-90deg);">
+                            <circle cx="55" cy="55" r="46" fill="transparent" stroke="rgba(255,255,255,0.08)" stroke-width="10"></circle>
+                            <circle id="scoreDonutProgress" cx="55" cy="55" r="46" fill="transparent" stroke="var(--primary)" stroke-width="10" stroke-dasharray="289" stroke-dashoffset="69" stroke-linecap="round"></circle>
+                        </svg>
+                        <div style="position: absolute; text-align: center;">
+                            <div class="donut-value" id="scoreValue">76%</div>
+                            <div style="font-size: 10px; color: var(--text-subdued);">PASSRATE</div>
+                        </div>
+                    </div>
+                    <div class="donut-stats">
+                        <div class="stat-line">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--success);"></span>
+                            <span id="statPassing">24,180 Passing</span>
+                        </div>
+                        <div class="stat-line">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--danger);"></span>
+                            <span id="statFailing">1,181 Failing</span>
+                        </div>
+                        <div class="stat-line">
+                            <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--text-subdued);"></span>
+                            <span id="statRules">18 Rules Evaluated</span>
+                        </div>
+                    </div>
+                </div>
+                <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+                    <span>Top Failure: <strong id="topFailure">Missing 'Mark'</strong></span>
+                    <a href="javascript:void(0)" style="color: var(--accent-blue); text-decoration: none;" onclick="focusIssues()">Inspect &rarr;</a>
+                </div>
+            </div>
+
+            <!-- CARD 2: Target Guardrails (Quantity Limits) - INDEPENDENT ENTITY -->
+            <div class="card col-4">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i data-lucide="gauge" style="color: var(--accent-orange); width: 18px;"></i>
+                        <span>Quantity Target Guardrails</span>
+                    </div>
+                    <span class="card-tag" style="color: var(--accent-orange); background: rgba(251, 146, 60, 0.1);">Physical Limits</span>
+                </div>
+                
+                <div id="guardrailsList">
+                    <!-- Guardrail Item 1 -->
+                    <div class="guardrail-row" onclick="highlightTargetIn3D('concrete')">
+                        <div class="guardrail-header">
+                            <span>Concrete Volume (Structure)</span>
+                            <span class="badge-breach" id="concreteBadge">🔴 +8.7% BREACH</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">
+                            <span id="concreteVal">11,420 m³</span>
+                            <span>Target: &le; 10,500 m³</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" id="concreteBar" style="width: 108%; background: var(--danger);"></div>
+                        </div>
+                    </div>
+
+                    <!-- Guardrail Item 2 -->
+                    <div class="guardrail-row" onclick="highlightTargetIn3D('steel')">
+                        <div class="guardrail-header">
+                            <span>Structural Steel Tonnage</span>
+                            <span class="badge-safe" id="steelBadge">🟢 SAFE (-18%)</span>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">
+                            <span id="steelVal">610 tonnes</span>
+                            <span>Target: &le; 750 tonnes</span>
+                        </div>
+                        <div class="progress-bar-bg">
+                            <div class="progress-bar-fill" id="steelBar" style="width: 81%; background: var(--success);"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="font-size: 10px; color: var(--text-subdued); text-align: center; margin-top: auto;">
+                    💡 Separate from Health Score · Click a limit to isolate in 3D
+                </div>
+            </div>
+
+            <!-- CARD 3: Model Version Compare & Issue Resolution Matrix -->
+            <div class="card col-4">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i data-lucide="git-compare" style="color: var(--accent-blue); width: 18px;"></i>
+                        <span>Model Diff (v3 &rarr; v4)</span>
+                    </div>
+                    <span class="card-tag">Resolved Delta</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 10px; padding: 4px 0;">
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--bg-surface); border-radius: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <i data-lucide="check-circle-2" style="color: var(--success); width: 16px;"></i>
+                            <span style="font-size: 13px; font-weight: 600;">Issues Resolved</span>
+                        </div>
+                        <span style="font-size: 14px; font-weight: 800; color: var(--success);" id="diffResolved">+45 Fixed</span>
+                    </div>
+
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--bg-surface); border-radius: 8px;">
+                        <div style="display: flex; align-items: center; gap: 8px;">
+                            <i data-lucide="alert-triangle" style="color: var(--danger); width: 16px;"></i>
+                            <span style="font-size: 13px; font-weight: 600;">New Regressions</span>
+                        </div>
+                        <span style="font-size: 14px; font-weight: 800; color: var(--danger);" id="diffRegressions">-8 New</span>
+                    </div>
+                </div>
+
+                <div style="margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center;">
+                    <span style="font-size: 11px; color: var(--text-muted);">Net Gain: <strong style="color: var(--success);">+14% Health</strong></span>
+                    <button class="btn-inspect" onclick="toggleDiffOverlay()">Toggle 3D Diff</button>
+                </div>
+            </div>
+
+            <!-- CARD 4: Federated Multi-Model 3D Viewer Widget (Col 8) -->
+            <div class="card col-8" style="padding: 12px;">
+                <div class="card-header" style="margin-bottom: 8px;">
+                    <div class="card-title">
+                        <i data-lucide="box" style="color: var(--accent-purple); width: 18px;"></i>
+                        <span id="viewerTitle">Federated 3D Scene (Arch + Struct + MEP)</span>
+                    </div>
+                    <div style="font-size: 12px; color: var(--text-muted);" id="viewerModelCount">
+                        3 Disciplines Loaded · Shared Coordinates
+                    </div>
+                </div>
+
+                <!-- WebGL 3D Container -->
+                <div class="viewer-container">
+                    <canvas id="webgl-canvas"></canvas>
+
+                    <!-- Viewer Overlay Toolbar -->
+                    <div class="viewer-toolbar">
+                        <button class="viewer-btn active" id="btnModeNorm" onclick="setViewerShading('normal')">Materials</button>
+                        <button class="viewer-btn" id="btnModeHealth" onclick="setViewerShading('health')">🏥 Compliance</button>
+                        <button class="viewer-btn" id="btnModeHeat" onclick="setViewerShading('heatmap')">🎯 Target Heatmap</button>
+                        <button class="viewer-btn" id="btnResetCam" onclick="resetCamera()">Reset View</button>
+                    </div>
+
+                    <!-- Viewer Legend -->
+                    <div class="viewer-legend" id="viewerLegend">
+                        <span><span class="legend-dot" style="background: #38bdf8;"></span> Architecture</span>
+                        <span><span class="legend-dot" style="background: #fb923c;"></span> Structure</span>
+                        <span><span class="legend-dot" style="background: #84cc16;"></span> MEP Services</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CARD 5: Discipline Comparison & Multi-Level Drilldown (Col 4) -->
+            <div class="card col-4">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i data-lucide="bar-chart-3" style="color: var(--accent-blue); width: 18px;"></i>
+                        <span>Discipline Score Comparison</span>
+                    </div>
+                    <span class="card-tag">Click to Filter</span>
+                </div>
+
+                <div style="display: flex; flex-direction: column; gap: 8px;">
+                    <div class="bar-chart-row" onclick="selectLevel('arch')">
+                        <div class="bar-chart-label">🏛️ Architecture</div>
+                        <div class="bar-chart-track">
+                            <div class="bar-chart-fill" style="width: 81%; background: var(--accent-blue);">81%</div>
+                        </div>
+                    </div>
+
+                    <div class="bar-chart-row" onclick="selectLevel('struct')">
+                        <div class="bar-chart-label">⚙️ Structure</div>
+                        <div class="bar-chart-track">
+                            <div class="bar-chart-fill" style="width: 94%; background: var(--accent-orange);">94%</div>
+                        </div>
+                    </div>
+
+                    <div class="bar-chart-row" onclick="selectLevel('mep')">
+                        <div class="bar-chart-label">🔧 MEP HVAC</div>
+                        <div class="bar-chart-track">
+                            <div class="bar-chart-fill" style="width: 45%; background: #ef4444;">45%</div>
+                        </div>
+                    </div>
+
+                    <div class="bar-chart-row" onclick="selectLevel('mep')">
+                        <div class="bar-chart-label">⚡ MEP Electrical</div>
+                        <div class="bar-chart-track">
+                            <div class="bar-chart-fill" style="width: 56%; background: #f59e0b;">56%</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text-muted);">
+                    Clicking any discipline bar above filters the 3D scene & issue tables instantly.
+                </div>
+            </div>
+
+            <!-- CARD 6: Interactive Issue Inspection Grid (Col 12) -->
+            <div class="card col-12" id="issuesSection">
+                <div class="card-header">
+                    <div class="card-title">
+                        <i data-lucide="list-filter" style="color: var(--danger); width: 18px;"></i>
+                        <span id="issueTableTitle">Non-Compliances in Scope</span>
+                    </div>
+                    <button class="btn" style="font-size: 11px;" onclick="alert('Exported 234 issues to Excel format!')">
+                        <i data-lucide="download" style="width: 12px;"></i> Export Checklist
+                    </button>
+                </div>
+
+                <table class="issue-table">
+                    <thead>
+                        <tr>
+                            <th>dbId</th>
+                            <th>Element Name</th>
+                            <th>Discipline</th>
+                            <th>Category</th>
+                            <th>Level</th>
+                            <th>Violated Rule</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="issueTableBody">
+                        <!-- Populated by Javascript -->
+                    </tbody>
+                </table>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- Interactive Simulation Script -->
+    <script>
+        lucide.createIcons();
+
+        // 1. Data Store for Multi-Level Scopes
+        const SCOPE_DATA = {
+            all: {
+                title: "Whole Project (6 Models)",
+                tag: "Federated Rollup",
+                score: "76%",
+                donutOffset: 69,
+                passing: "24,180 Passing",
+                failing: "1,181 Failing",
+                rules: "18 Rules Evaluated",
+                topFailure: "Missing 'Mark'",
+                viewerTitle: "Federated 3D Scene (Arch + Struct + MEP)",
+                modelsLoaded: "3 Disciplines Loaded · Shared Coordinates",
+                hint: "Currently showing <strong>Whole Project</strong>. Click <strong>Architecture</strong>, <strong>Structure</strong>, or <strong>MEP</strong> in the slicer to see everything auto-filter!",
+                issues: [
+                    { id: 10421, name: "Basic Wall - Generic 200mm", disc: "Architecture", cat: "Walls", level: "Level 2", rule: "Mark property must not be empty" },
+                    { id: 10488, name: "Single-Flush Door 915x2134", disc: "Architecture", cat: "Doors", level: "Level 1", rule: "FireRating property required" },
+                    { id: 20112, name: "UC 305x305x97 Column", disc: "Structure", cat: "Structural Columns", level: "Level 3", rule: "Material spec unassigned" },
+                    { id: 30419, name: "Rect Duct 600x300 Supply", disc: "MEP Services", cat: "Ducts", level: "Level 4", rule: "System Name is empty" },
+                    { id: 30510, name: "Centrifugal Pump P-01", disc: "MEP Services", cat: "Mech Equipment", level: "Basement", rule: "AssetTag regex mismatch" }
+                ],
+                guardrails: [
+                    { name: "Concrete Volume (Structure)", val: "11,420 m³", target: "<= 10,500 m³", pct: 108, badge: "🔴 +8.7% BREACH", isBreach: true },
+                    { name: "Structural Steel Tonnage", val: "610 tonnes", target: "<= 750 tonnes", pct: 81, badge: "🟢 SAFE (-18%)", isBreach: false },
+                    { name: "Total Gross Area (GIA)", val: "28,450 m²", target: "28,000 ±500 m²", pct: 98, badge: "🟢 ON-SPEC (+1.6%)", isBreach: false }
+                ]
+            },
+            arch: {
+                title: "Architecture Scope (2 Models)",
+                tag: "Arch_Tower + Arch_Podium",
+                score: "81%",
+                donutOffset: 55,
+                passing: "16,700 Passing",
+                failing: "234 Failing",
+                rules: "8 Arch Rules",
+                topFailure: "Unenclosed Room boundaries",
+                viewerTitle: "Architecture Isolated 3D Scene",
+                modelsLoaded: "2 Architectural RVT Links Active",
+                hint: "Filtered to <strong>Architecture</strong>. Notice the 3D model only highlights architectural shells, and the issues list shows only architectural defects.",
+                issues: [
+                    { id: 10421, name: "Basic Wall - Generic 200mm", disc: "Architecture", cat: "Walls", level: "Level 2", rule: "Mark property must not be empty" },
+                    { id: 10488, name: "Single-Flush Door 915x2134", disc: "Architecture", cat: "Doors", level: "Level 1", rule: "FireRating property required" },
+                    { id: 10512, name: "Curtain Panel Glazed", disc: "Architecture", cat: "Curtain Panels", level: "Level 6", rule: "U-Value calculation missing" }
+                ],
+                guardrails: [
+                    { name: "Glazing / Facade Area", val: "4,200 m²", target: "<= 3,800 m²", pct: 110, badge: "🔴 +10.5% BREACH", isBreach: true },
+                    { name: "Total Gross Area (GIA)", val: "28,450 m²", target: "28,000 ±500 m²", pct: 98, badge: "🟢 ON-SPEC", isBreach: false }
+                ]
+            },
+            struct: {
+                title: "Structure Scope (2 Models)",
+                tag: "Struct_Frame + Struct_Core",
+                score: "94%",
+                donutOffset: 17,
+                passing: "7,420 Passing",
+                failing: "56 Failing",
+                rules: "6 Structural Rules",
+                topFailure: "Rebar anchor length missing",
+                viewerTitle: "Structure Isolated 3D Scene",
+                modelsLoaded: "2 Structural RVT Links Active",
+                hint: "Filtered to <strong>Structure</strong>. 3D viewer isolates steel columns, beams, and concrete cores. 94% compliance makes this ready for DD sign-off!",
+                issues: [
+                    { id: 20112, name: "UC 305x305x97 Column", disc: "Structure", cat: "Structural Columns", level: "Level 3", rule: "Material spec unassigned" },
+                    { id: 20245, name: "Cast-in-Place Concrete Beam", disc: "Structure", cat: "Structural Framing", level: "Level 1", rule: "Rebar Cover property required" }
+                ],
+                guardrails: [
+                    { name: "Concrete Volume (Structure)", val: "11,420 m³", target: "<= 10,500 m³", pct: 108, badge: "🔴 +8.7% BREACH", isBreach: true },
+                    { name: "Structural Steel Tonnage", val: "610 tonnes", target: "<= 750 tonnes", pct: 81, badge: "🟢 SAFE (-18%)", isBreach: false }
+                ]
+            },
+            mep: {
+                title: "MEP Services Scope (2 Models)",
+                tag: "MEP_HVAC + MEP_Elec",
+                score: "45%",
+                donutOffset: 159,
+                passing: "5,300 Passing",
+                failing: "891 Failing",
+                rules: "10 MEP Rules",
+                topFailure: "Duct System Name empty",
+                viewerTitle: "MEP Services 3D Scene",
+                modelsLoaded: "2 MEP RVT Links Active",
+                hint: "Filtered to <strong>MEP Services</strong>. Big compliance risk (45%)! The 3D viewer highlights ducts and pumps with missing system assignments.",
+                issues: [
+                    { id: 30419, name: "Rect Duct 600x300 Supply", disc: "MEP Services", cat: "Ducts", level: "Level 4", rule: "System Name is empty" },
+                    { id: 30510, name: "Centrifugal Pump P-01", disc: "MEP Services", cat: "Mech Equipment", level: "Basement", rule: "AssetTag regex mismatch" },
+                    { id: 30620, name: "Cable Tray 300mm Wiremesh", disc: "MEP Services", cat: "Cable Trays", level: "Level 2", rule: "Voltage classification unset" }
+                ],
+                guardrails: [
+                    { name: "Sanitary Fixture Quota", val: "94 units", target: ">= 110 units", pct: 85, badge: "🔴 DEFICIT (-16 units)", isBreach: true },
+                    { name: "In-Place Families", val: "0 instances", target: "== 0", pct: 0, badge: "🟢 SAFE", isBreach: false }
+                ]
+            }
+        };
+
+        let currentLevel = 'all';
+
+        function selectLevel(levelKey) {
+            currentLevel = levelKey;
+            
+            // Update Pills
+            document.querySelectorAll('.slicer-pill').forEach(p => p.classList.remove('active'));
+            document.getElementById(`pill-${levelKey}`).classList.add('active');
+
+            const data = SCOPE_DATA[levelKey];
+
+            // Update Cards
+            document.getElementById('healthCardTitle').innerText = data.title;
+            document.getElementById('healthScopeTag').innerText = data.tag;
+            document.getElementById('scoreValue').innerText = data.score;
+            document.getElementById('scoreDonutProgress').style.strokeDashoffset = data.donutOffset;
+            document.getElementById('statPassing').innerText = data.passing;
+            document.getElementById('statFailing').innerText = data.failing;
+            document.getElementById('statRules').innerText = data.rules;
+            document.getElementById('topFailure').innerText = data.topFailure;
+
+            document.getElementById('viewerTitle').innerText = data.viewerTitle;
+            document.getElementById('viewerModelCount').innerText = data.modelsLoaded;
+            document.getElementById('guideHint').innerHTML = data.hint;
+
+            // Render Guardrails
+            const grContainer = document.getElementById('guardrailsList');
+            grContainer.innerHTML = '';
+            data.guardrails.forEach(g => {
+                const row = document.createElement('div');
+                row.className = 'guardrail-row';
+                row.onclick = () => highlightTargetIn3D(g.name);
+                row.innerHTML = `
+                    <div class="guardrail-header">
+                        <span>${g.name}</span>
+                        <span class="${g.isBreach ? 'badge-breach' : 'badge-safe'}">${g.badge}</span>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; font-size: 11px; color: var(--text-muted); margin-bottom: 4px;">
+                        <span>${g.val}</span>
+                        <span>Target: ${g.target}</span>
+                    </div>
+                    <div class="progress-bar-bg">
+                        <div class="progress-bar-fill" style="width: ${Math.min(g.pct, 100)}%; background: ${g.isBreach ? 'var(--danger)' : 'var(--success)'};"></div>
+                    </div>
+                `;
+                grContainer.appendChild(row);
+            });
+
+            // Render Table
+            const tbody = document.getElementById('issueTableBody');
+            tbody.innerHTML = '';
+            data.issues.forEach(iss => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-family: 'JetBrains Mono'; font-size: 11px;">#${iss.id}</td>
+                    <td style="font-weight: 600; color: var(--text-base);">${iss.name}</td>
+                    <td><span style="font-size: 11px; padding: 2px 6px; border-radius: 4px; background: rgba(255,255,255,0.06);">${iss.disc}</span></td>
+                    <td>${iss.cat}</td>
+                    <td>${iss.level}</td>
+                    <td style="color: #f87171;">${iss.rule}</td>
+                    <td>
+                        <button class="btn-inspect" onclick="inspectElement3D(${iss.id}, '${iss.name}')">
+                            <i data-lucide="crosshair" style="width: 12px;"></i> Inspect 3D
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            lucide.createIcons();
+
+            // Update 3D Scene Filters
+            update3DSceneDiscipline(levelKey);
+        }
+
+        function cycleLevel() {
+            const levels = ['all', 'arch', 'struct', 'mep'];
+            const next = levels[(levels.indexOf(currentLevel) + 1) % levels.length];
+            selectLevel(next);
+        }
+
+        // Mode Switching
+        function setMode(mode) {
+            document.getElementById('btnViewMode').classList.toggle('active', mode === 'view');
+            document.getElementById('btnBuilderMode').classList.toggle('active', mode === 'builder');
+            const drawer = document.getElementById('widgetDrawer');
+            if (mode === 'builder') {
+                drawer.classList.remove('hidden');
+            } else {
+                drawer.classList.add('hidden');
+            }
+        }
+
+        // Theme Toggle
+        function toggleTheme() {
+            const html = document.documentElement;
+            const isDark = html.getAttribute('data-theme') === 'dark';
+            html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+            document.getElementById('themeIcon').setAttribute('data-lucide', isDark ? 'sun' : 'moon');
+            lucide.createIcons();
+        }
+
+        function focusIssues() {
+            document.getElementById('issuesSection').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // 2. Interactive Three.js 3D Multi-Model Simulation
+        let scene, camera, renderer, archMeshGroup, structMeshGroup, mepMeshGroup;
+        let highlightedElement = null;
+
+        function init3D() {
+            const container = document.querySelector('.viewer-container');
+            const canvas = document.getElementById('webgl-canvas');
+            
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a0c10);
+
+            camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 1000);
+            camera.position.set(35, 30, 45);
+            camera.lookAt(0, 5, 0);
+
+            renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            // Lighting
+            const ambient = new THREE.AmbientLight(0xffffff, 0.7);
+            scene.add(ambient);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(20, 40, 20);
+            scene.add(dirLight);
+
+            // Grid Floor
+            const grid = new THREE.GridHelper(50, 25, 0x334155, 0x1e293b);
+            grid.position.y = -0.01;
+            scene.add(grid);
+
+            // Groups representing 3 distinct models
+            archMeshGroup = new THREE.Group();
+            structMeshGroup = new THREE.Group();
+            mepMeshGroup = new THREE.Group();
+
+            // Build Architecture Model (Floor slabs & Glass facade)
+            const slabGeo = new THREE.BoxGeometry(20, 0.5, 20);
+            const slabMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.7 });
+            for(let i=0; i<5; i++) {
+                const slab = new THREE.Mesh(slabGeo, slabMat);
+                slab.position.y = i * 4;
+                archMeshGroup.add(slab);
+            }
+            // Glass Curtain Walls
+            const glassGeo = new THREE.BoxGeometry(19.8, 16, 19.8);
+            const glassMat = new THREE.MeshLambertMaterial({ color: 0x0284c7, transparent: true, opacity: 0.25, wireframe: false });
+            const glass = new THREE.Mesh(glassGeo, glassMat);
+            glass.position.y = 8;
+            archMeshGroup.add(glass);
+
+            // Build Structure Model (Core & Perimeter Columns)
+            const colGeo = new THREE.BoxGeometry(0.8, 18, 0.8);
+            const colMat = new THREE.MeshLambertMaterial({ color: 0xfb923c });
+            const positions = [
+                [-9, -9], [9, -9], [-9, 9], [9, 9],
+                [0, -9], [0, 9], [-9, 0], [9, 0]
+            ];
+            positions.forEach(pos => {
+                const col = new THREE.Mesh(colGeo, colMat);
+                col.position.set(pos[0], 9, pos[1]);
+                structMeshGroup.add(col);
+            });
+            // Central Shear Core
+            const coreGeo = new THREE.BoxGeometry(6, 20, 6);
+            const coreMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+            const core = new THREE.Mesh(coreGeo, coreMat);
+            core.position.y = 10;
+            structMeshGroup.add(core);
+
+            // Build MEP Model (HVAC Ducts & Riser Pipes)
+            const ductGeo = new THREE.BoxGeometry(16, 0.8, 1.2);
+            const ductMat = new THREE.MeshLambertMaterial({ color: 0x84cc16 });
+            for(let i=1; i<=4; i++) {
+                const duct = new THREE.Mesh(ductGeo, ductMat);
+                duct.position.set(0, i * 4 - 1.2, 4);
+                mepMeshGroup.add(duct);
+            }
+            // Vertical Pipe Riser
+            const pipeGeo = new THREE.CylinderGeometry(0.4, 0.4, 18);
+            const pipeMat = new THREE.MeshLambertMaterial({ color: 0x10b981 });
+            const pipe = new THREE.Mesh(pipeGeo, pipeMat);
+            pipe.position.set(-4, 9, -4);
+            mepMeshGroup.add(pipe);
+
+            scene.add(archMeshGroup);
+            scene.add(structMeshGroup);
+            scene.add(mepMeshGroup);
+
+            // Auto-rotate animation
+            function animate() {
+                requestAnimationFrame(animate);
+                if (!highlightedElement) {
+                    scene.rotation.y += 0.002;
+                }
+                renderer.render(scene, camera);
+            }
+            animate();
+
+            // Resize Handler
+            window.addEventListener('resize', () => {
+                if (!container) return;
+                camera.aspect = container.clientWidth / container.clientHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(container.clientWidth, container.clientHeight);
+            });
+        }
+
+        function update3DSceneDiscipline(levelKey) {
+            if (!archMeshGroup) return;
+            
+            if (levelKey === 'all') {
+                archMeshGroup.visible = true;
+                structMeshGroup.visible = true;
+                mepMeshGroup.visible = true;
+            } else if (levelKey === 'arch') {
+                archMeshGroup.visible = true;
+                structMeshGroup.visible = false;
+                mepMeshGroup.visible = false;
+            } else if (levelKey === 'struct') {
+                archMeshGroup.visible = false;
+                structMeshGroup.visible = true;
+                mepMeshGroup.visible = false;
+            } else if (levelKey === 'mep') {
+                archMeshGroup.visible = false;
+                structMeshGroup.visible = false;
+                mepMeshGroup.visible = true;
+            }
+        }
+
+        function inspectElement3D(id, name) {
+            alert(`[3D Viewer Isolated] Focusing on #${id}: ${name}\nCamera is framed on target element.`);
+            camera.position.set(15, 12, 18);
+            camera.lookAt(0, 8, 0);
+        }
+
+        function resetCamera() {
+            camera.position.set(35, 30, 45);
+            camera.lookAt(0, 5, 0);
+        }
+
+        function highlightTargetIn3D(targetName) {
+            alert(`[Target Guardrail Triggered] Visualizing contributors for "${targetName}" in 3D scene.`);
+            setViewerShading('heatmap');
+        }
+
+        function setViewerShading(mode) {
+            document.querySelectorAll('.viewer-btn').forEach(b => b.classList.remove('active'));
+            if (mode === 'normal') document.getElementById('btnModeNorm').classList.add('active');
+            if (mode === 'health') document.getElementById('btnModeHealth').classList.add('active');
+            if (mode === 'heatmap') document.getElementById('btnModeHeat').classList.add('active');
+
+            if (mode === 'health') {
+                archMeshGroup.children.forEach(m => m.material.color.setHex(0x10b981));
+                mepMeshGroup.children.forEach(m => m.material.color.setHex(0xef4444)); // Failing ducts
+            } else if (mode === 'heatmap') {
+                structMeshGroup.children.forEach(m => m.material.color.setHex(0xff0055)); // Hot concrete
+            } else {
+                // Restore
+                selectLevel(currentLevel);
+            }
+        }
+
+        function toggleDiffOverlay() {
+            alert("Model Diff View Activated: Showing Version 3 (Ghost) vs Version 4 (Active).\n45 fixed elements highlighted in Green, 8 new issues in Red.");
+        }
+
+        // Initialize Everything
+        window.onload = () => {
+            selectLevel('all');
+            init3D();
+        };
+    </script>
+</body>
+</html>

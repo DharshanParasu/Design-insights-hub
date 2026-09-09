@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Structural Architecture | Design Insights Hub</title>
+    <!-- Modern Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --color-bg: #fdfdff;
+            --color-primary: #4f46e5;
+            --color-secondary: #0ea5e9;
+            --color-accent: #8b5cf6;
+            --color-text: #0f172a;
+            --color-text-muted: #64748b;
+            --color-border: #e2e8f0;
+            --radius-xl: 32px;
+            --radius-lg: 20px;
+            --shadow: 0 10px 40px rgba(79, 70, 229, 0.04);
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { background-color: var(--color-bg); color: var(--color-text); font-family: 'Inter', sans-serif; display: flex; flex-direction: column; align-items: center; padding: 60px 24px; overflow-x: hidden; }
+
+        header { text-align: center; margin-bottom: 60px; }
+        h1 { font-family: 'Outfit', sans-serif; font-size: 2.8rem; font-weight: 800; }
+        .subtitle { font-size: 1.1rem; color: var(--color-text-muted); margin-top: 8px; }
+
+        .diagram-container {
+            max-width: 1300px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+            position: relative;
+        }
+
+        /* LAYERS */
+        .layer {
+            position: relative;
+            padding: 40px 32px;
+            border-radius: var(--radius-xl);
+            background: rgba(255,255,255,0.4);
+            border: 2px dashed #e2e8f0;
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .layer::before {
+            content: attr(data-label);
+            position: absolute;
+            top: -12px;
+            left: 30px;
+            background: var(--color-bg);
+            padding: 0 10px;
+            font-size: 0.75rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: #94a3b8;
+        }
+
+        /* BOXES */
+        .box {
+            background: #fff;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-lg);
+            padding: 20px;
+            width: 230px;
+            box-shadow: var(--shadow);
+            position: relative;
+            z-index: 10;
+            transition: all 0.2s ease;
+        }
+        .box:hover { transform: translateY(-4px); border-color: var(--color-primary); box-shadow: 0 15px 45px rgba(0,0,0,0.06); }
+
+        .box-icon { font-size: 1.6rem; margin-bottom: 12px; display: block; }
+        .box-title { font-weight: 800; font-size: 0.95rem; margin-bottom: 4px; display: block; color: #1e293b; }
+        .box-desc { font-size: 0.75rem; color: var(--color-text-muted); line-height: 1.4; }
+
+        /* SECURITY & META TAGS */
+        .tag {
+            font-size: 0.6rem;
+            font-weight: 700;
+            padding: 2px 8px;
+            border-radius: 4px;
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            text-transform: uppercase;
+        }
+        .tag-secure { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+        .tag-monitor { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+        .tag-perf { background: #fff7ed; color: #9a3412; border: 1px solid #fed7aa; }
+        .tag-client { background: #fefce8; color: #854d0e; border: 1px solid #fef08a; }
+
+        /* CONNECTORS */
+        .connector-vertical {
+            width: 2px;
+            background: #e2e8f0;
+            height: 40px;
+            margin: -20px auto;
+            position: relative;
+            z-index: 5;
+        }
+        .connector-vertical::after {
+            content: '';
+            position: absolute;
+            bottom: -6px;
+            left: -4px;
+            border-left: 5px solid transparent;
+            border-right: 5px solid transparent;
+            border-top: 8px solid #e2e8f0;
+        }
+
+        /* SPECIFIC LAYER OVERRIDES */
+        .id-layer { background: #eff6ff; border-style: solid; border-color: #bfdbfe; }
+        .id-layer .box { border-color: #bfdbfe; }
+        .auth-layer { background: #f8fafc; border-style: solid; border-color: #cbd5e1; }
+        .app-layer { background: #f0fdf4; border-color: #dcfce7; }
+
+        /* LEGEND */
+        .legend {
+            display: flex;
+            gap: 24px;
+            margin-top: 40px;
+            padding: 16px 32px;
+            background: #fff;
+            border-radius: 40px;
+            border: 1px solid var(--color-border);
+        }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; font-weight: 600; color: var(--color-text-muted); }
+        .dot { width: 10px; height: 10px; border-radius: 50%; }
+
+        @media (max-width: 1000px) {
+            .layer { flex-direction: column; align-items: center; }
+            .box { width: 100%; max-width: 320px; }
+            .connector-vertical { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <p style="font-weight: 800; color: #4f46e5; text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px;">Company</p>
+        <h1>Design Insights <span style="color: #4f46e5;">Hub</span></h1>
+        <p class="subtitle">Solution Architecture</p>
+    </header>
+
+    <div class="diagram-container">
+        
+        <!-- LAYER 0: IDENTITY GATE -->
+        <div class="layer id-layer" data-label="Identity Gate">
+            <div class="box">
+                <span class="tag tag-secure">SSO Mandatory</span>
+                <span class="box-icon">🆔</span>
+                <span class="box-title">ENTRA ID SSO</span>
+                <p class="box-desc">Primary enterprise authentication gateway for all Company internal users.</p>
+            </div>
+            <div class="box">
+                <span class="tag tag-secure">Identity Verified</span>
+                <span class="box-icon">🛡️</span>
+                <span class="box-title">Access Control</span>
+                <p class="box-desc">Zero-trust credential verification before application entry point.</p>
+            </div>
+        </div>
+
+        <div class="connector-vertical"></div>
+
+        <!-- LAYER 1: AUTHORIZATION & SECRETS -->
+        <div class="layer auth-layer" data-label="Authorization & Secret Orchestration">
+            <div class="box">
+                <span class="tag tag-secure">3-Legged Only</span>
+                <span class="box-icon">🏢</span>
+                <span class="box-title">Autodesk 3-Legged OAuth</span>
+                <p class="box-desc">Mandatory user-verified authorization. No 2-legged authentication is used in this workflow.</p>
+            </div>
+            <div class="box">
+                <span class="tag tag-secure">Vault Locked</span>
+                <span class="box-icon">🔐</span>
+                <span class="box-title">Azure Key Vault</span>
+                <p class="box-desc">Managed Identity based storage for APS Secrets—fetched strictly for token exchange routines.</p>
+            </div>
+            <div class="box">
+                <span class="tag tag-perf">Redis / DB</span>
+                <span class="box-icon">💾</span>
+                <span class="box-title">Secure Token Store</span>
+                <p class="box-desc">Internal session management and refresh token persistence for active project users.</p>
+            </div>
+        </div>
+
+        <div class="connector-vertical"></div>
+
+        <!-- LAYER 2: APPLICATION & LOGIC TIER -->
+        <div class="layer app-layer" data-label="Application & Logic Tier">
+            <!-- Client Side Grouping -->
+            <div style="display: flex; gap: 20px; border: 1px solid #fef08a; padding: 15px; border-radius: 12px; background: rgba(254, 252, 232, 0.4); position: relative;">
+                <span style="position: absolute; top: -10px; left: 15px; background: #fff; padding: 0 8px; font-size: 0.6rem; font-weight: 800; color: #854d0e; border: 1px solid #fef08a; border-radius: 4px;">CLIENT SIDE</span>
+                <div class="box">
+                    <span class="tag tag-client">Frontend UI</span>
+                    <span class="box-icon">🖥️</span>
+                    <span class="box-title">React Dashboard</span>
+                    <p class="box-desc">Web Application orchestrating workspace layout and thematic property reporting.</p>
+                </div>
+                <div class="box">
+                    <span class="tag tag-client">Visualization</span>
+                    <span class="box-icon">📦</span>
+                    <span class="box-title">APS Viewer Client</span>
+                    <p class="box-desc">Interactive 3D visualization engine for multi-model aggregation and data binding.</p>
+                </div>
+            </div>
+            
+            <!-- Server Side Grouping -->
+            <div style="display: flex; gap: 20px; border: 1px solid #0ea5e9; padding: 15px; border-radius: 12px; background: rgba(14, 165, 233, 0.05); position: relative;">
+                <span style="position: absolute; top: -10px; left: 15px; background: #fff; padding: 0 8px; font-size: 0.6rem; font-weight: 800; color: #0ea5e9; border: 1px solid #0ea5e9; border-radius: 4px;">SERVER SIDE</span>
+                <div class="box">
+                    <span class="tag tag-monitor">Logic Bridge</span>
+                    <span class="box-icon">⚙️</span>
+                    <span class="box-title">Node.js API Hub</span>
+                    <p class="box-desc">Core orchestrator managing model discovery, metadata extraction, and system events.</p>
+                </div>
+                <div class="box">
+                    <span class="tag tag-monitor">Logging</span>
+                    <span class="box-icon">📈</span>
+                    <span class="box-title">Azure App Insights</span>
+                    <p class="box-desc">Real-time observability, performance monitoring, and distributed transaction tracing.</p>
+                </div>
+                <div class="box">
+                    <span class="tag tag-perf">In-Mem Cache</span>
+                    <span class="box-icon">⚡</span>
+                    <span class="box-title">Discovery Cache</span>
+                    <p class="box-desc">High-performance caching of BIM property queries to enable instant dashboard updates.</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="connector-vertical"></div>
+
+        <!-- LAYER 3: DATA & PLATFORM TIER -->
+        <div class="layer" data-label="Data & Platform Tier">
+            <div class="box">
+                <span class="box-icon">☁️</span>
+                <span class="box-title">APS / AEC Data Model</span>
+                <p class="box-desc">Unified platform services for BIM data management and GraphQL metadata discovery via Autodesk servers.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="legend">
+        <div class="legend-item"><div class="dot" style="background: #e0e7ff; border: 1px solid #4f46e5;"></div> Identity & Auth</div>
+        <div class="legend-item"><div class="dot" style="background: #f1f5f9; border: 1px solid #94a3b8;"></div> Secrets Tier</div>
+        <div class="legend-item"><div class="dot" style="background: #fef08a; border: 1px solid #eab308;"></div> Client Side</div>
+        <div class="legend-item"><div class="dot" style="background: #0ea5e9; border: 1px solid #0ea5e9; opacity: 0.6;"></div> Server Side</div>
+    </div>
+
+    <p style="margin-top: 60px; font-size: 0.75rem; color: #94a3b8; font-weight: 700; text-transform: uppercase; letter-spacing: 0.2em;">
+        &copy; 2026 Company | Design Insights Hub | Structural Architecture View
+    </p>
+
+</body>
+</html>

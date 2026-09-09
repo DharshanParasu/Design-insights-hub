@@ -22,8 +22,10 @@ variables:
   # Your Azure App Service name (from Azure Portal)
   webAppName: 'design-insights'
 
-  # Agent configuration
+  # Build configuration
+  buildConfiguration: 'Release'
   vmImageName: 'windows-latest'
+  dotnetVersion: '8.0.x'
   nodeVersion: '20.x'
 
 stages:
@@ -32,80 +34,45 @@ stages:
   displayName: '🔨 Build'
   jobs:
   - job: BuildJob
-    displayName: 'Build Application'
+    displayName: 'Build .NET 8 Web API & React ClientApp'
     pool:
       vmImage: $(vmImageName)
 
     steps:
-    # Install Node.js
+    # Setup .NET 8 SDK
+    - task: UseDotNet@2
+      displayName: '📦 Install .NET $(dotnetVersion)'
+      inputs:
+        packageType: 'sdk'
+        version: $(dotnetVersion)
+
+    # Setup Node.js (needed for React build during dotnet publish)
     - task: NodeTool@0
+      displayName: '📦 Install Node.js $(nodeVersion)'
       inputs:
         versionSpec: $(nodeVersion)
-      displayName: '📦 Install Node.js $(nodeVersion)'
 
-    # Cache npm dependencies for faster builds
-    - task: Cache@2
-      inputs:
-        key: 'npm | "$(Agent.OS)" | package-lock.json'
-        restoreKeys: |
-          npm | "$(Agent.OS)"
-        path: $(System.DefaultWorkingDirectory)/node_modules
-      displayName: '💾 Cache npm packages'
+    # Restore NuGet packages
+    - script: dotnet restore designinsightshub.csproj
+      displayName: '📥 Restore NuGet packages'
 
-    # Install dependencies
-    - script: npm ci
-      displayName: '📥 Install dependencies'
+    # Build and publish ASP.NET Core 8 app (automatically triggers npm run build in ClientApp/)
+    - script: dotnet publish designinsightshub.csproj --configuration $(buildConfiguration) --output $(Build.ArtifactStagingDirectory)/publish
+      displayName: '🏗️ Build & Publish Application'
 
-    # Build the Vite React app
-    - script: npm run build
-      displayName: '🏗️ Build React application'
-
-    # Install production dependencies for Express server
-    - script: npm ci --omit=dev
-      displayName: '📥 Install production dependencies'
-
-    # Copy server files to dist folder
-    - task: CopyFiles@2
-      displayName: '📋 Copy server.js'
-      inputs:
-        SourceFolder: '$(System.DefaultWorkingDirectory)'
-        Contents: 'server.js'
-        TargetFolder: '$(System.DefaultWorkingDirectory)/dist'
-
-    - task: CopyFiles@2
-      displayName: '📋 Copy package.json'
-      inputs:
-        SourceFolder: '$(System.DefaultWorkingDirectory)'
-        Contents: 'package.json'
-        TargetFolder: '$(System.DefaultWorkingDirectory)/dist'
-
-    - task: CopyFiles@2
-      displayName: '📋 Copy web.config'
-      inputs:
-        SourceFolder: '$(System.DefaultWorkingDirectory)'
-        Contents: 'web.config'
-        TargetFolder: '$(System.DefaultWorkingDirectory)/dist'
-
-    - task: CopyFiles@2
-      displayName: '📋 Copy node_modules'
-      inputs:
-        SourceFolder: '$(System.DefaultWorkingDirectory)/node_modules'
-        Contents: '**'
-        TargetFolder: '$(System.DefaultWorkingDirectory)/dist/node_modules'
-
-    # Create deployment package
+    # Zip the published output
     - task: ArchiveFiles@2
-      displayName: '📦 Create deployment package'
+      displayName: '📦 Create deployment zip package'
       inputs:
-        rootFolderOrFile: '$(System.DefaultWorkingDirectory)/dist'
+        rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/publish'
         includeRootFolder: false
         archiveType: zip
         archiveFile: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
         replaceExistingArchive: true
 
-    # Publish artifact
+    # Publish artifact for deployment stage
     - task: PublishBuildArtifacts@1
-      displayName: '📤 Publish artifact'
+      displayName: '📤 Publish pipeline artifact'
       inputs:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)/$(Build.BuildId).zip'
         ArtifactName: 'drop'
