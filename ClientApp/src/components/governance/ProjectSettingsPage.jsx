@@ -1007,6 +1007,21 @@ const ProjectSettingsPage = () => {
         ...uniqueFolders.map(f => ({ value: f, label: f }))
     ], [uniqueFolders]);
 
+    // Unique extensions extracted from scoped models
+    const uniqueExtensions = React.useMemo(() => {
+        const set = new Set();
+        (governance?.scopes || []).forEach(s => {
+            const ext = getFileExtension(s.name);
+            if (ext) set.add(ext.toUpperCase());
+        });
+        return Array.from(set).sort();
+    }, [governance?.scopes]);
+
+    const extensionFilterOptions = React.useMemo(() => [
+        { value: 'ALL', label: 'All File Types' },
+        ...uniqueExtensions.map(e => ({ value: e, label: `.${e} Files` }))
+    ], [uniqueExtensions]);
+
     const modelDisciplineFilterOptions = React.useMemo(() => [
         { value: 'ALL', label: 'All Disciplines' },
         { value: 'UNASSIGNED', label: 'Unassigned (No Discipline)' },
@@ -1062,6 +1077,11 @@ const ProjectSettingsPage = () => {
             list = list.filter(s => (s.folderName || s.folder || s.parentPath) === modelFolderFilter);
         }
 
+        // Extension filter
+        if (modelExtensionFilter !== 'ALL') {
+            list = list.filter(s => getFileExtension(s.name).toUpperCase() === modelExtensionFilter);
+        }
+
         // Sort
         list.sort((a, b) => {
             if (modelSortBy === 'name-asc') return (a.name || '').localeCompare(b.name || '');
@@ -1089,7 +1109,87 @@ const ProjectSettingsPage = () => {
         });
 
         return list;
-    }, [governance?.scopes, governance?.disciplines, modelSearch, modelDisciplineFilter, modelFolderFilter, modelSortBy]);
+    }, [governance?.scopes, governance?.disciplines, modelSearch, modelDisciplineFilter, modelFolderFilter, modelExtensionFilter, modelSortBy]);
+
+    // Detect duplicate scopes in current governance scopes
+    const duplicateScopeIds = React.useMemo(() => {
+        const scopes = governance?.scopes || [];
+        const nameCount = {};
+        const urnCount = {};
+        const itemIdCount = {};
+
+        scopes.forEach(s => {
+            const n = (s.name || '').trim().toLowerCase();
+            const u = (s.urn || '').trim();
+            const it = (s.itemId || '').trim();
+            if (n) nameCount[n] = (nameCount[n] || 0) + 1;
+            if (u) urnCount[u] = (urnCount[u] || 0) + 1;
+            if (it) itemIdCount[it] = (itemIdCount[it] || 0) + 1;
+        });
+
+        const dupes = new Set();
+        scopes.forEach(s => {
+            const n = (s.name || '').trim().toLowerCase();
+            const u = (s.urn || '').trim();
+            const it = (s.itemId || '').trim();
+            if ((n && nameCount[n] > 1) || (u && urnCount[u] > 1) || (it && itemIdCount[it] > 1)) {
+                dupes.add(s.id || s.urn);
+            }
+        });
+        return dupes;
+    }, [governance?.scopes]);
+
+    // Handle 1-click clean up of duplicate scopes
+    const handleRemoveDuplicates = async () => {
+        const scopes = governance?.scopes || [];
+        const seen = new Set();
+        const cleaned = [];
+        let removed = 0;
+
+        scopes.forEach(s => {
+            const key = (s.itemId || s.urn || s.name || '').trim().toLowerCase();
+            if (seen.has(key)) {
+                removed++;
+            } else {
+                seen.add(key);
+                cleaned.push(s);
+            }
+        });
+
+        if (removed > 0) {
+            await handleUpdateScopes(cleaned);
+            setSaveNotification({
+                type: 'success',
+                message: `Cleaned up ${removed} duplicate model(s). Duplicate files removed.`
+            });
+            setTimeout(() => setSaveNotification(null), 3500);
+        }
+    };
+
+    // Detect non-model files (.xlsx, .pdf, docs) currently in scope
+    const nonModelScopes = React.useMemo(() => {
+        const scopes = governance?.scopes || [];
+        return scopes.filter(s => {
+            const ext = getFileExtension(s.name);
+            return NON_MODEL_EXTENSIONS.has(ext);
+        });
+    }, [governance?.scopes]);
+
+    // Handle 1-click removal of non-model files (.xlsx, .pdf, docs)
+    const handleRemoveNonModelFiles = async () => {
+        const scopes = governance?.scopes || [];
+        const cleaned = scopes.filter(s => {
+            const ext = getFileExtension(s.name);
+            return !NON_MODEL_EXTENSIONS.has(ext);
+        });
+        const removedCount = scopes.length - cleaned.length;
+        await handleUpdateScopes(cleaned);
+        setSaveNotification({
+            type: 'success',
+            message: `Removed ${removedCount} non-model file(s) (.xlsx/.pdf/docs) from scope.`
+        });
+        setTimeout(() => setSaveNotification(null), 3500);
+    };
 
     // Pagination
     const totalScopePages = Math.max(1, Math.ceil(filteredAndSortedScopes.length / (scopePageSize || 25)));
@@ -1165,12 +1265,11 @@ const ProjectSettingsPage = () => {
         handleUpdateScopes(remainingScopes);
     };
 
-    // Folder sync for newly published ACC models
+    // Folder sync for newly published ACC models with file extension filtering and deduplication
     const handleSyncFolders = async () => {
         setSyncingFolders(true);
         try {
             const currentScopes = governance?.scopes || [];
-            const knownUrns = new Set(currentScopes.map(s => s.urn));
             let newlyFound = [];
 
             const currentProj = project || storageService.getProject(projectId);
@@ -1183,7 +1282,9 @@ const ProjectSettingsPage = () => {
                     foldersToScan.push({
                         id: wf.id,
                         name: wf.name || 'Folder',
-                        projectId: wf.projectId || defaultAccProjectId
+                        path: wf.path || wf.name || 'Folder',
+                        projectId: wf.projectId || defaultAccProjectId,
+                        allowedExtensions: wf.allowedExtensions
                     });
                 }
             });
@@ -1192,7 +1293,9 @@ const ProjectSettingsPage = () => {
                     foldersToScan.push({
                         id: s.folderId,
                         name: s.folderName || 'Folder',
-                        projectId: s.projectId || defaultAccProjectId
+                        path: s.folderPath || s.folderName || 'Folder',
+                        projectId: s.projectId || defaultAccProjectId,
+                        allowedExtensions: ['rvt', 'dwg', 'ifc', 'nwd', 'nwc']
                     });
                 }
             });
@@ -1201,26 +1304,50 @@ const ProjectSettingsPage = () => {
                 for (const f of foldersToScan) {
                     try {
                         const targetProjectId = f.projectId || defaultAccProjectId;
+                        const allowedExts = new Set(
+                            (f.allowedExtensions && f.allowedExtensions.length > 0)
+                                ? f.allowedExtensions.map(e => e.toLowerCase().replace(/^\./, ''))
+                                : ['rvt', 'dwg', 'ifc', 'nwd', 'nwc']
+                        );
+
                         const items = await apsService.getFolderContents(targetProjectId, f.id);
                         if (Array.isArray(items)) {
                             items.forEach(item => {
                                 if (item.type !== 'folders' && item.type !== 'folder') {
+                                    const itemName = item.attributes?.displayName || item.name || 'Model File';
+                                    const ext = getFileExtension(itemName);
+
+                                    // 1. Strict extension filter: only ingest allowed model extensions
+                                    if (!allowedExts.has(ext)) return;
+
                                     const rawUrn = item.relationships?.tip?.data?.id || item.id;
                                     let encodedUrn = rawUrn;
                                     if (encodedUrn) {
-                                        encodedUrn = btoa(encodedUrn).replace(/=/g, '');
+                                        try { encodedUrn = btoa(encodedUrn).replace(/=/g, ''); } catch {}
                                     }
-                                    const itemName = item.attributes?.displayName || item.name || 'Model File';
-                                    if (encodedUrn && !knownUrns.has(encodedUrn)) {
-                                        knownUrns.add(encodedUrn);
+
+                                    const candidate = {
+                                        id: item.id,
+                                        itemId: item.id,
+                                        rawUrn: rawUrn,
+                                        urn: encodedUrn,
+                                        name: itemName
+                                    };
+
+                                    // 2. Strict deduplication against currentScopes & newlyFound
+                                    if (!isDuplicateModel(candidate, [...currentScopes, ...newlyFound])) {
                                         newlyFound.push({
                                             id: `scope-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+                                            itemId: item.id,
                                             name: itemName,
+                                            extension: ext,
                                             type: 'file',
                                             urn: encodedUrn,
+                                            rawUrn: rawUrn,
                                             versionUrn: encodedUrn,
                                             folderName: f.name,
                                             folderId: f.id,
+                                            folderPath: f.path,
                                             projectId: targetProjectId,
                                             size: formatModelSize(item.attributes?.storageSize, itemName),
                                             version: `v${item.attributes?.versionNumber || 1}`,
@@ -1265,10 +1392,17 @@ const ProjectSettingsPage = () => {
         }
     };
 
-    // Add a folder to continuous watch list and immediately import its models
-    const handleAddWatchedFolder = async (folder) => {
+    // Open dynamic extension filter modal when user selects an ACC folder to watch
+    const handleAddWatchedFolder = (folder) => {
         if (!folder || !folder.id) return;
         setShowFolderWatchModal(false);
+        setFolderToConfigure(folder);
+    };
+
+    // Confirm watched folder configuration with allowed extensions and scoped models
+    const handleConfirmWatchedFolder = async ({ folder, allowedExtensions, modelsToScope }) => {
+        setFolderToConfigure(null);
+        if (!folder || !folder.id) return;
 
         try {
             setSyncingFolders(true);
@@ -1276,11 +1410,9 @@ const ProjectSettingsPage = () => {
             const folderName = folder.name || folder.attributes?.displayName || 'Watched Folder';
             const folderPath = folder.path || folderName;
 
-            // Resolve the actual Autodesk ACC project ID
             const currentProj = project || storageService.getProject(projectId);
             const targetAccProjectId = folder.projectId || currentProj?.accProjectId || (projectId?.startsWith('b.') ? projectId : null) || projectId;
 
-            // Auto-heal project if accProjectId was missing in local storage
             if (folder.projectId && currentProj && !currentProj.accProjectId) {
                 currentProj.accProjectId = folder.projectId;
                 storageService.saveProject(currentProj);
@@ -1290,66 +1422,59 @@ const ProjectSettingsPage = () => {
             const currentWatched = governance?.watchedFolders || [];
             const alreadyWatched = currentWatched.some(f => f.id === folderId);
             const updatedWatched = alreadyWatched
-                ? currentWatched.map(f => f.id === folderId ? { ...f, projectId: targetAccProjectId, path: folderPath, name: folderName } : f)
+                ? currentWatched.map(f => f.id === folderId ? {
+                    ...f,
+                    projectId: targetAccProjectId,
+                    path: folderPath,
+                    name: folderName,
+                    allowedExtensions: allowedExtensions
+                } : f)
                 : [...currentWatched, {
                     id: folderId,
                     name: folderName,
                     path: folderPath,
                     projectId: targetAccProjectId,
+                    allowedExtensions: allowedExtensions,
                     addedAt: new Date().toISOString()
                 }];
 
-            // Fetch contents of folder to discover models immediately
-            let items = [];
-            let scanError = null;
-            try {
-                items = await apsService.getFolderContents(targetAccProjectId, folderId);
-            } catch (fErr) {
-                console.warn('[AddWatchedFolder] Initial scan failed:', fErr);
-                scanError = fErr;
-                // Fallback attempt: if targetAccProjectId had/lacked 'b.', try alternative
-                const altProjectId = targetAccProjectId.startsWith('b.') ? targetAccProjectId.substring(2) : `b.${targetAccProjectId}`;
-                try {
-                    items = await apsService.getFolderContents(altProjectId, folderId);
-                    scanError = null;
-                } catch {}
-            }
-
             const currentScopes = governance?.scopes || [];
-            const knownUrns = new Set(currentScopes.map(s => s.urn));
-            let newlyFound = [];
+            const nonDuplicateNew = [];
+            let skippedDupes = 0;
 
-            if (Array.isArray(items)) {
-                items.forEach(item => {
-                    if (item.type !== 'folders' && item.type !== 'folder') {
-                        const rawUrn = item.relationships?.tip?.data?.id || item.id;
-                        let encodedUrn = rawUrn;
-                        if (encodedUrn) {
-                            encodedUrn = btoa(encodedUrn).replace(/=/g, '');
-                        }
-                        const itemName = item.attributes?.displayName || item.name || 'Model File';
-                        if (encodedUrn && !knownUrns.has(encodedUrn)) {
-                            knownUrns.add(encodedUrn);
-                            newlyFound.push({
-                                id: `scope-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
-                                name: itemName,
-                                type: 'file',
-                                urn: encodedUrn,
-                                versionUrn: encodedUrn,
-                                folderName: folderName,
-                                folderId: folderId,
-                                folderPath: folderPath,
-                                projectId: targetAccProjectId,
-                                size: formatModelSize(item.attributes?.storageSize, itemName),
-                                version: `v${item.attributes?.versionNumber || 1}`,
-                                addedAt: new Date().toISOString()
-                            });
-                        }
-                    }
-                });
-            }
+            (modelsToScope || []).forEach(m => {
+                const candidate = {
+                    id: m.id,
+                    itemId: m.itemId || m.id,
+                    urn: m.urn,
+                    rawUrn: m.rawUrn,
+                    name: m.name
+                };
 
-            const updatedScopes = [...currentScopes, ...newlyFound];
+                if (isDuplicateModel(candidate, [...currentScopes, ...nonDuplicateNew])) {
+                    skippedDupes++;
+                } else {
+                    nonDuplicateNew.push({
+                        id: `scope-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+                        itemId: m.itemId || m.id,
+                        name: m.name,
+                        extension: m.extension || getFileExtension(m.name),
+                        type: 'file',
+                        urn: m.urn,
+                        rawUrn: m.rawUrn,
+                        versionUrn: m.versionUrn || m.urn,
+                        folderName: folderName,
+                        folderId: folderId,
+                        folderPath: folderPath,
+                        projectId: targetAccProjectId,
+                        size: formatModelSize(m.size, m.name),
+                        version: m.version || 'v1',
+                        addedAt: new Date().toISOString()
+                    });
+                }
+            });
+
+            const updatedScopes = [...currentScopes, ...nonDuplicateNew];
             const updatedGov = {
                 ...governance,
                 watchedFolders: updatedWatched,
@@ -1360,23 +1485,16 @@ const ProjectSettingsPage = () => {
             setGovernance(updatedGov);
             await handleSave(updatedGov);
 
-            if (scanError) {
-                setSaveNotification({
-                    type: 'info',
-                    message: `Folder "${folderName}" added to watch list! (Initial model scan can be retried anytime via "Sync Now")`
-                });
-            } else {
-                setSaveNotification({
-                    type: 'success',
-                    message: `Folder "${folderName}" added to watch list! Discovered ${newlyFound.length} model(s).`
-                });
-            }
-            setTimeout(() => setSaveNotification(null), 3500);
+            setSaveNotification({
+                type: 'success',
+                message: `Folder "${folderName}" monitored with .${allowedExtensions.join(', .')}! Scoped ${nonDuplicateNew.length} model(s)${skippedDupes > 0 ? ` (${skippedDupes} duplicate(s) skipped)` : ''}.`
+            });
+            setTimeout(() => setSaveNotification(null), 4000);
         } catch (err) {
-            console.error('[AddWatchedFolder] Error:', err);
+            console.error('[ConfirmWatchedFolder] Error:', err);
             setSaveNotification({
                 type: 'error',
-                message: 'Failed to add watched folder: ' + err.message
+                message: 'Failed to configure watched folder: ' + err.message
             });
             setTimeout(() => setSaveNotification(null), 4000);
         } finally {
@@ -1777,6 +1895,10 @@ const ProjectSettingsPage = () => {
                                         {governance.watchedFolders.map((wf) => {
                                             const modelCount = (governance.scopes || []).filter(s => s.folderId === wf.id || s.folderName === wf.name).length;
                                             const isFilterActive = modelFolderFilter === wf.name;
+                                            const activeExts = (wf.allowedExtensions && wf.allowedExtensions.length > 0)
+                                                ? wf.allowedExtensions.map(e => e.toUpperCase().replace(/^\./, ''))
+                                                : ['RVT', 'DWG', 'IFC', 'NWD'];
+
                                             return (
                                                 <div
                                                     key={wf.id}
@@ -1793,20 +1915,41 @@ const ProjectSettingsPage = () => {
                                                     >
                                                         <Folder className="w-4 h-4 text-amber-400 flex-shrink-0" />
                                                         <div className="min-w-0 flex-1">
-                                                            <div className="font-bold text-xs text-[var(--color-text-base)] truncate">{wf.name}</div>
+                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                <span className="font-bold text-xs text-[var(--color-text-base)] truncate">{wf.name}</span>
+                                                                <span className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-[var(--color-bg-elevated)] border border-[var(--color-border)] text-[var(--color-primary)] font-semibold">
+                                                                    .{activeExts.join(', .')}
+                                                                </span>
+                                                            </div>
                                                             <div className="text-[10px] text-[var(--color-text-muted)] truncate">
                                                                 {wf.path || 'ACC Folder'} &bull; <strong className="text-[var(--color-text-base)]">{modelCount}</strong> model(s)
                                                             </div>
                                                         </div>
                                                     </div>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => handleRemoveWatchedFolder(wf.id)}
-                                                        className="p-1.5 text-[var(--color-text-muted)] hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
-                                                        title="Stop watching this folder"
-                                                    >
-                                                        <Trash2 className="w-3.5 h-3.5" />
-                                                    </button>
+                                                    <div className="flex items-center gap-1 flex-shrink-0">
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                setFolderToConfigure({ ...wf, isEdit: true });
+                                                            }}
+                                                            className="p-1.5 text-[var(--color-text-muted)] hover:text-[var(--color-primary)] hover:bg-[var(--color-bg-elevated)] rounded-lg transition-colors cursor-pointer"
+                                                            title="Configure file extension filter"
+                                                        >
+                                                            <SlidersHorizontal className="w-3.5 h-3.5" />
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            onClick={(e) => {
+                                                                e.stopPropagation();
+                                                                handleRemoveWatchedFolder(wf.id);
+                                                            }}
+                                                            className="p-1.5 text-[var(--color-text-muted)] hover:text-red-400 hover:bg-red-500/10 rounded-lg transition-colors cursor-pointer"
+                                                            title="Stop watching this folder"
+                                                        >
+                                                            <Trash2 className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             );
                                         })}
@@ -1870,6 +2013,44 @@ const ProjectSettingsPage = () => {
                                 )}
                             </div>
 
+                            {/* Alert Banner: Duplicate Models Detected */}
+                            {duplicateScopeIds.size > 0 && (
+                                <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-between flex-wrap gap-2 text-xs text-amber-400">
+                                    <div className="flex items-center gap-2">
+                                        <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+                                        <span>
+                                            <strong>Duplicate Models Detected:</strong> {duplicateScopeIds.size} duplicate file entries found in your project scope.
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleRemoveDuplicates}
+                                        className="px-3 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 font-bold border border-amber-500/30 transition-colors cursor-pointer"
+                                    >
+                                        Clean Up Duplicates
+                                    </button>
+                                </div>
+                            )}
+
+                            {/* Alert Banner: Non-Model Files Detected (.xlsx, .pdf, docs) */}
+                            {nonModelScopes.length > 0 && (
+                                <div className="p-3.5 rounded-xl bg-purple-500/10 border border-purple-500/30 flex items-center justify-between flex-wrap gap-2 text-xs text-purple-400">
+                                    <div className="flex items-center gap-2">
+                                        <Ban className="w-4 h-4 flex-shrink-0" />
+                                        <span>
+                                            <strong>Non-Model Files Detected:</strong> {nonModelScopes.length} spreadsheet/document file(s) ({Array.from(new Set(nonModelScopes.map(s => `.${getFileExtension(s.name)}`))).join(', ')}) in scope. Governance audits and 3D viewers require BIM/CAD models.
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        onClick={handleRemoveNonModelFiles}
+                                        className="px-3 py-1 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 font-bold border border-purple-500/30 transition-colors cursor-pointer"
+                                    >
+                                        Remove {nonModelScopes.length} Non-Model File(s)
+                                    </button>
+                                </div>
+                            )}
+
                             {/* Controls Bar: Search, Filters, Sorting & View Toggle */}
                             <div className="p-4 rounded-xl bg-[var(--color-bg-surface)] border border-[var(--color-border)] flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
                                 {/* Left: Search & Filter Dropdowns */}
@@ -1919,6 +2100,19 @@ const ProjectSettingsPage = () => {
                                             }}
                                             options={folderFilterOptions}
                                             className="w-40 text-xs"
+                                        />
+                                    )}
+
+                                    {/* File Extension Filter */}
+                                    {uniqueExtensions.length > 0 && (
+                                        <ThemedSelect
+                                            value={modelExtensionFilter}
+                                            onChange={(val) => {
+                                                setModelExtensionFilter(val);
+                                                setScopePage(1);
+                                            }}
+                                            options={extensionFilterOptions}
+                                            className="w-36 text-xs"
                                         />
                                     )}
 
@@ -2132,8 +2326,20 @@ const ProjectSettingsPage = () => {
                                                                             <Box className="w-3.5 h-3.5" />
                                                                         </div>
                                                                         <div className="min-w-0">
-                                                                            <div className="font-bold text-sm text-[var(--color-text-base)] truncate" title={s.name}>
-                                                                                {s.name}
+                                                                            <div className="flex items-center gap-1.5 flex-wrap">
+                                                                                <span className="font-bold text-sm text-[var(--color-text-base)] truncate" title={s.name}>
+                                                                                    {s.name}
+                                                                                </span>
+                                                                                {duplicateScopeIds.has(s.id || s.urn) && (
+                                                                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25 flex items-center gap-1 font-mono flex-shrink-0">
+                                                                                        <AlertTriangle className="w-2.5 h-2.5" /> Duplicate
+                                                                                    </span>
+                                                                                )}
+                                                                                {NON_MODEL_EXTENSIONS.has(getFileExtension(s.name)) && (
+                                                                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/25 flex items-center gap-1 font-mono flex-shrink-0">
+                                                                                        Non-Model (.{getFileExtension(s.name)})
+                                                                                    </span>
+                                                                                )}
                                                                             </div>
                                                                             <div className="text-[10px] font-mono text-[var(--color-text-muted)] truncate max-w-[280px] opacity-70" title={s.urn}>
                                                                                 {s.urn}
@@ -2235,8 +2441,20 @@ const ProjectSettingsPage = () => {
                                                                 <Box className="w-4 h-4" />
                                                             </div>
                                                             <div className="min-w-0">
-                                                                <div className="font-bold text-sm text-[var(--color-text-base)] truncate" title={s.name}>
-                                                                    {s.name}
+                                                                <div className="flex items-center gap-1.5 flex-wrap">
+                                                                    <span className="font-bold text-sm text-[var(--color-text-base)] truncate" title={s.name}>
+                                                                        {s.name}
+                                                                    </span>
+                                                                    {duplicateScopeIds.has(s.id || s.urn) && (
+                                                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/25 flex items-center gap-1 font-mono flex-shrink-0">
+                                                                            <AlertTriangle className="w-2.5 h-2.5" /> Duplicate
+                                                                        </span>
+                                                                    )}
+                                                                    {NON_MODEL_EXTENSIONS.has(getFileExtension(s.name)) && (
+                                                                        <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-purple-500/15 text-purple-400 border border-purple-500/25 flex items-center gap-1 font-mono flex-shrink-0">
+                                                                            Non-Model (.{getFileExtension(s.name)})
+                                                                        </span>
+                                                                    )}
                                                                 </div>
                                                                 <div className="text-[10px] text-[var(--color-text-muted)] flex items-center gap-1.5 mt-0.5">
                                                                     <Folder className="w-3 h-3 text-amber-400 flex-shrink-0" />
@@ -4242,25 +4460,34 @@ const ProjectSettingsPage = () => {
                         const rawItems = Array.isArray(selected) ? selected : [selected];
                         const currentScopes = governance.scopes || [];
                         const newScopes = [...currentScopes];
+                        let skippedCount = 0;
 
                         rawItems.forEach(item => {
                             if (!item) return;
                             const modelData = item.model || item;
                             const name = modelData.name || modelData.displayName || item.name || 'Model File';
                             const urn = item.modelUrn || modelData.urn || modelData.versionUrn || modelData.id || item.urn || item.id;
+                            const rawUrn = item.rawUrn || modelData.rawUrn;
+                            const itemId = item.itemId || modelData.itemId || modelData.id || item.id;
                             const versionUrn = modelData.versionUrn || item.versionUrn || urn;
                             const folderName = item.folderName || modelData.folderName || 'Root';
                             const folderId = item.folderId || modelData.folderId || null;
                             const folderPath = item.folderPath || modelData.folderPath || folderName;
 
-                            // Ensure uniqueness by URN or name
-                            const alreadyExists = newScopes.some(s => (urn && s.urn === urn) || (name && s.name === name));
-                            if (!alreadyExists) {
+                            const candidate = { itemId, urn, rawUrn, name };
+
+                            // Robust deduplication check: compares itemId, urn, and file name
+                            if (isDuplicateModel(candidate, newScopes)) {
+                                skippedCount++;
+                            } else {
                                 newScopes.push({
                                     id: `scope-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
+                                    itemId: itemId,
                                     name: name,
+                                    extension: getFileExtension(name),
                                     type: modelData.type || item.type || 'file',
                                     urn: urn,
+                                    rawUrn: rawUrn,
                                     versionUrn: versionUrn,
                                     folderName: folderName,
                                     folderId: folderId,
@@ -4274,6 +4501,15 @@ const ProjectSettingsPage = () => {
 
                         handleUpdateScopes(newScopes);
                         setShowFileExplorer(false);
+
+                        const addedCount = newScopes.length - currentScopes.length;
+                        if (skippedCount > 0) {
+                            setSaveNotification({
+                                type: 'info',
+                                message: `Added ${addedCount} model(s). ${skippedCount} duplicate file(s) skipped.`
+                            });
+                            setTimeout(() => setSaveNotification(null), 3500);
+                        }
                     }}
                     onClose={() => setShowFileExplorer(false)}
                 />
@@ -4286,6 +4522,17 @@ const ProjectSettingsPage = () => {
                     mode="folder"
                     onSelectFolder={handleAddWatchedFolder}
                     onClose={() => setShowFolderWatchModal(false)}
+                />
+            )}
+
+            {/* Modal: Dynamic Folder Extension Filter & Preview */}
+            {folderToConfigure && (
+                <FolderWatchFilterModal
+                    folder={folderToConfigure}
+                    existingScopes={governance?.scopes || []}
+                    isEdit={!!folderToConfigure.isEdit}
+                    onConfirm={handleConfirmWatchedFolder}
+                    onClose={() => setFolderToConfigure(null)}
                 />
             )}
         </div>
