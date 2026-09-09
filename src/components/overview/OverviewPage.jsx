@@ -139,6 +139,14 @@ const OverviewPage = () => {
                     {/* Search & Toggle Actions */}
                     <div className="flex items-center gap-3">
                         <button
+                            onClick={() => navigate(`/project/${projectId}/model-review`)}
+                            className="px-4 py-3 rounded-xl bg-[var(--color-bg-elevated)] border border-[var(--color-border)] hover:border-[var(--color-primary)] text-xs font-bold flex items-center gap-2 transition-all group"
+                            title="Open Headless Model Health & Quality Matrix"
+                        >
+                            <ShieldCheck className="w-4 h-4 text-[var(--color-primary)]" />
+                            <span>Model Health & Quality</span>
+                        </button>
+                        <button
                             onClick={() => navigate(`/project/${projectId}/settings`)}
                             className="px-4 py-3 rounded-xl bg-[var(--color-bg-elevated)] border border-[var(--color-border)] hover:border-[var(--color-primary)] text-xs font-bold flex items-center gap-2 transition-all group"
                             title="Configure Project Scopes, Disciplines, Stages, Rules & Guardrails"

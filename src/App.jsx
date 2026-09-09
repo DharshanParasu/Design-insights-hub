@@ -10,6 +10,7 @@ import ProjectsPage from './components/projects/ProjectsPage';
 import DashboardBuilder from './components/dashboard/DashboardBuilder';
 import DashboardView from './components/dashboard/DashboardView';
 import ProjectSettingsPage from './components/governance/ProjectSettingsPage';
+import ModelReviewPage from './components/governance/ModelReviewPage';
 import apsService from './services/apsService';
 
 import { Zap, LogIn, AlertCircle } from 'lucide-react';
@@ -336,6 +337,8 @@ function App() {
                       <Route path="/" element={<Navigate to="/projects" replace />} />
                       <Route path="/projects" element={<ProjectsPage />} />
                       <Route path="/project/:projectId" element={<OverviewPage />} />
+                      <Route path="/project/:projectId/model-review" element={<ModelReviewPage />} />
+                      <Route path="/project/:projectId/model-review/:modelId" element={<ModelReviewPage />} />
                       <Route path="/project/:projectId/settings" element={<ProjectSettingsPage />} />
                       <Route path="/project/:projectId/dashboard/new" element={<DashboardBuilder />} />
                       <Route path="/project/:projectId/dashboard/edit/:id" element={<DashboardBuilder />} />

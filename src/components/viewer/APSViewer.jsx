@@ -4,10 +4,11 @@ import FileExplorer from './FileExplorer';
 import apsService from '../../services/apsService';
 
 import RevitSyncPanel from './RevitSyncPanel';
-import { Maximize2, Info, Eye, Zap } from 'lucide-react';
+import { Maximize2, Info, Eye, Zap, AlertTriangle, Box, FolderOpen, RefreshCw } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { ThemedSelect } from '../common';
 
-const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, onModelLoaded, currentThematicColors }) => {
+const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, onModelLoaded, currentThematicColors, onPickModel }) => {
     const viewerContainer = useRef(null);
     const viewerRef = useRef(null);
     const [viewer, setViewer] = useState(null);
@@ -83,9 +84,18 @@ const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, on
         console.log('[APSViewer] Loading models...', modelUrns);
         const allViewsFound = [];
 
-        const loadTasks = modelUrns.map(urn => {
+        const loadTasks = modelUrns.map(rawUrn => {
             return new Promise((resolve) => {
-                const documentId = (urn.startsWith('urn:')) ? urn : `urn:${urn}`;
+                let documentId = String(rawUrn || '').trim();
+                if (documentId.startsWith('urn:adsk.wipprod:') || documentId.startsWith('urn:adsk.objects:')) {
+                    try {
+                        documentId = `urn:${btoa(documentId).replace(/=/g, '')}`;
+                    } catch (e) {
+                        console.warn('[APSViewer] Base64 encoding fallback for URN:', documentId);
+                    }
+                } else if (!documentId.startsWith('urn:')) {
+                    documentId = `urn:${documentId}`;
+                }
                 window.Autodesk.Viewing.Document.load(
                     documentId,
                     (doc) => {
@@ -96,8 +106,13 @@ const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, on
                             const views3d = rootNode.search({ type: 'geometry', role: '3d' });
                             const views2d = rootNode.search({ type: 'geometry', role: '2d' });
                             
-                            const pModel = projectData?.models?.find(m => m.urn === urn);
-                            const modelName = pModel ? pModel.name : (rootNode.name() || 'Model');
+                            let modelName = 'Model';
+                            try {
+                                const pModel = projectData?.models?.find(m => m && (m.urn === rawUrn || m.urn === documentId));
+                                modelName = pModel?.name || (rootNode?.name ? rootNode.name() : 'Model');
+                            } catch (e) {
+                                modelName = rootNode?.name ? rootNode.name() : 'Model';
+                            }
                             
                             views3d.forEach(v => allViewsFound.push({ node: v, doc, modelName, type: '3D' }));
                             views2d.forEach(v => allViewsFound.push({ node: v, doc, modelName, type: '2D' }));
@@ -311,36 +326,24 @@ const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, on
 
                     <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                         {modelUrns.length > 0 && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                                 <span style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>View:</span>
-                                <select
+                                <ThemedSelect
                                     value={selectedViewGuid}
-                                    onChange={handleViewChange}
-                                    style={{
-                                        background: 'var(--color-bg-base)',
-                                        color: 'var(--color-text-base)',
-                                        border: '1px solid var(--color-border)',
-                                        borderRadius: 'var(--radius-sm)',
-                                        padding: '4px 8px',
-                                        fontSize: '12px',
-                                        outline: 'none',
-                                        cursor: 'pointer',
-                                        minWidth: '150px'
-                                    }}
-                                >
-                                    {availableViews.length === 0 ? (
-                                        <option value="">{modelsLoaded ? 'No Views Found' : 'Loading Views...'}</option>
-                                    ) : (
-                                        <>
-                                            <option value="">Default View</option>
-                                            {availableViews.map((v, i) => (
-                                                <option key={v.node.guid()} value={v.node.guid()}>
-                                                    {v.modelName} - {v.node.name()} ({v.type})
-                                                </option>
-                                            ))}
-                                        </>
-                                    )}
-                                </select>
+                                    onChange={(val) => handleViewChange({ target: { value: val } })}
+                                    options={
+                                        availableViews.length === 0
+                                            ? [{ value: '', label: modelsLoaded ? 'No Views Found' : 'Loading Views...' }]
+                                            : [
+                                                { value: '', label: 'Default View' },
+                                                ...availableViews.map(v => ({
+                                                    value: v.node.guid(),
+                                                    label: `${v.modelName} - ${v.node.name()} (${v.type})`
+                                                }))
+                                            ]
+                                    }
+                                    minWidth="160px"
+                                />
                             </div>
                         )}
                         {!error && viewer && (
@@ -378,7 +381,7 @@ const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, on
                         flex: 1,
                         minHeight: 0,
                         overflow: 'hidden',
-                        background: 'var(--color-bg-press)',
+                        background: 'var(--color-bg-base)',
                         position: 'relative'
                     }}
                 >
@@ -393,34 +396,45 @@ const APSViewer = ({ config = {}, modelUrns = [], projectData, onViewerReady, on
                             padding: 'var(--spacing-xl)',
                             textAlign: 'center',
                             zIndex: 10,
-                            background: 'var(--color-bg-press)' // Ensure opacity
+                            background: 'var(--color-bg-base)'
                         }}>
-                            <div style={{ fontSize: '64px', marginBottom: 'var(--spacing-md)' }}>
-                                {error ? '⚠️' : (modelUrns.length > 0 ? '🏗️' : '📁')}
+                            <div className="w-14 h-14 rounded-2xl bg-[var(--color-bg-elevated)] border border-[var(--color-border)] flex items-center justify-center mb-3">
+                                {error ? (
+                                    <AlertTriangle className="w-7 h-7 text-amber-500" />
+                                ) : modelUrns.length > 0 ? (
+                                    <Box className="w-7 h-7 text-[var(--color-primary)] animate-pulse" />
+                                ) : (
+                                    <FolderOpen className="w-7 h-7 text-[var(--color-text-muted)]" />
+                                )}
                             </div>
-                            <div style={{
-                                fontSize: 'var(--font-size-lg)',
-                                fontWeight: 'var(--font-weight-semibold)',
-                                color: error ? 'var(--color-error)' : 'var(--color-text-base)',
-                                marginBottom: 'var(--spacing-sm)'
-                            }}>
-                                {error ? error : (modelUrns.length > 0 ? 'Loading Models...' : 'No Model Selected')}
+                            <div className="text-sm font-bold text-[var(--color-text-base)] mb-1">
+                                {error ? '3D Viewing Notice' : (modelUrns.length > 0 ? 'Loading 3D Models...' : 'No Model Selected')}
+                            </div>
+                            <div className="text-xs text-[var(--color-text-muted)] max-w-sm mb-3">
+                                {error
+                                    ? (typeof error === 'string' ? error : 'Autodesk Viewing could not render this model derivative.')
+                                    : (modelUrns.length === 0 ? 'Please select a model from the list to inspect geometry.' : 'Initializing WebGL scene and streaming geometry...')}
                             </div>
                             {error && (
-                                <div style={{ fontSize: 'var(--font-size-sm)', color: 'var(--color-text-subdued)', marginBottom: 'var(--spacing-md)' }}>
-                                    Check console for details.
-                                </div>
+                                <button
+                                    onClick={() => {
+                                        setError(null);
+                                        window.location.reload();
+                                    }}
+                                    className="px-4 py-2 rounded-xl bg-[var(--color-bg-elevated)] border border-[var(--color-border)] hover:bg-[var(--color-bg-surface)] text-[var(--color-text-base)] font-bold text-xs shadow-sm transition-all flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    <RefreshCw className="w-3.5 h-3.5 text-[var(--color-primary)]" />
+                                    <span>Retry Load</span>
+                                </button>
                             )}
-
-                            {modelUrns.length === 0 && !error && (
-                                <div style={{
-                                    fontSize: 'var(--font-size-sm)',
-                                    color: 'var(--color-text-subdued)',
-                                    marginBottom: 'var(--spacing-lg)',
-                                    maxWidth: '300px'
-                                }}>
-                                    Please select a 3D model from the dashboard settings to view it here.
-                                </div>
+                            {!error && modelUrns.length === 0 && onPickModel && (
+                                <button
+                                    onClick={onPickModel}
+                                    className="px-4 py-2 rounded-xl bg-[var(--color-primary)] text-white dark:text-slate-950 font-bold text-xs shadow hover:opacity-90 transition-all flex items-center gap-1.5 cursor-pointer"
+                                >
+                                    <Box className="w-3.5 h-3.5" />
+                                    <span>Browse ACC Models</span>
+                                </button>
                             )}
                         </div>
                     )}

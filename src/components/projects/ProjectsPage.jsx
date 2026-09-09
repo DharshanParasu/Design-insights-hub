@@ -5,71 +5,20 @@ import { storageService } from '../../services/storageService';
 import apsService from '../../services/apsService';
 import { Plus, X, Trash2, ArrowRight, Box, Search, LayoutGrid, List, ChevronDown } from 'lucide-react';
 import { useTheme } from '../../context/ThemeContext';
+import { ThemedSelect } from '../common';
 
-// ── Custom themed dropdown (avoids native OS popup) ──────────────────
-const CustomSelect = ({ value, onChange, options, placeholder, disabled }) => {
-    const [open, setOpen] = useState(false);
-    const ref = useRef(null);
-
-    useEffect(() => {
-        const handleClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-        document.addEventListener('mousedown', handleClick);
-        return () => document.removeEventListener('mousedown', handleClick);
-    }, []);
-
-    const selected = options.find(o => o.value === value);
-
-    return (
-        <div ref={ref} className="relative w-full">
-            <button
-                type="button"
-                onClick={() => !disabled && setOpen(o => !o)}
-                className="w-full flex items-center justify-between px-4 py-3 rounded-xl border border-[var(--color-border)] text-[var(--color-text-base)] transition-colors"
-                style={{
-                    background: 'var(--color-bg-elevated)',
-                    opacity: disabled ? 0.5 : 1,
-                    cursor: disabled ? 'not-allowed' : 'pointer'
-                }}
-            >
-                <span className={selected ? 'text-[var(--color-text-base)]' : 'text-[var(--color-text-muted)]'}>
-                    {selected ? selected.label : placeholder}
-                </span>
-                <ChevronDown className={`w-4 h-4 text-[var(--color-text-muted)] transition-transform ${open ? 'rotate-180' : ''}`} />
-            </button>
-
-            <AnimatePresence>
-                {open && (
-                    <motion.ul
-                        initial={{ opacity: 0, y: -6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.15 }}
-                        className="absolute z-50 mt-1 w-full rounded-xl border border-[var(--color-border)] shadow-2xl overflow-auto max-h-56 py-1"
-                        style={{ background: 'var(--color-bg-elevated)', backdropFilter: 'none' }}
-                    >
-                        {options.map(opt => (
-                            <motion.li
-                                key={opt.value}
-                                onClick={() => { onChange(opt.value); setOpen(false); }}
-                                className="px-4 py-2.5 text-sm cursor-pointer transition-colors"
-                                whileHover={{
-                                    backgroundColor: 'var(--color-bg-highlight)',
-                                    color: 'var(--color-hover-text)'
-                                }}
-                                style={{
-                                    background: opt.value === value ? 'var(--color-bg-highlight)' : 'transparent',
-                                    color: opt.value === value ? 'var(--color-hover-text)' : 'var(--color-text-base)'
-                                }}
-                            >
-                                {opt.label}
-                            </motion.li>
-                        ))}
-                    </motion.ul>
-                )}
-            </AnimatePresence>
-        </div>
-    );
-};
+// Custom themed dropdown delegating to shared ThemedSelect
+const CustomSelect = ({ value, onChange, options, placeholder, disabled }) => (
+    <ThemedSelect
+        value={value}
+        onChange={onChange}
+        options={options}
+        placeholder={placeholder}
+        disabled={disabled}
+        searchable={true}
+        buttonClassName="!py-3 !px-4 text-sm"
+    />
+);
 
 const ProjectsPage = () => {
     const navigate = useNavigate();

@@ -8,6 +8,8 @@
   /* Deep dark background */
   --color-bg-elevated: #0f1218;
   /* Solid elevated background */
+  --color-bg-surface: #111622;
+  /* Crisp elevated dark surface */
   --color-bg-highlight: #1a1e26;
   --color-bg-press: #242a35;
   --color-bg-subtle: #0a0c10;
@@ -595,6 +597,7 @@ a:hover {
 :root[data-theme="light"] {
   --color-bg-base: #f8fafc;
   --color-bg-elevated: #ffffff;
+  --color-bg-surface: #ffffff;
   --color-bg-highlight: #f1f5f9;
   --color-bg-press: #e2e8f0;
   --color-bg-subtle: #ffffff;
@@ -604,6 +607,7 @@ a:hover {
   /* Indigo accent on hover */
 
   --color-text-base: #1e293b;
+  --color-text-muted: #475569;
   --color-text-subdued: #64748b;
   --color-text-bright: #0f172a;
 

@@ -25,6 +25,7 @@ import {
     CloudUpload,
     RefreshCw,
     Settings,
+    ShieldCheck,
 } from 'lucide-react';
 
 const Sidebar = ({
@@ -180,6 +181,7 @@ const Sidebar = ({
                         title: 'PROJECT',
                         items: [
                             { icon: Home, label: 'Overview', path: `/project/${projectId}` },
+                            { icon: ShieldCheck, label: 'Model Quality & Health', path: `/project/${projectId}/model-review` },
                             { icon: Settings, label: 'Project Settings', path: `/project/${projectId}/settings` },
                         ]
                     },
