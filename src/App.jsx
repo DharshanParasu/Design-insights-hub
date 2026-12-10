@@ -48,16 +48,6 @@ class GlobalErrorBoundary extends Component {
   }
 }
 
-function LoginLogo() {
-  const { theme } = useTheme();
-  const src = theme === 'dark'
-    ? '/Company_primary_lock-up_light_grey_RGB.svg'
-    : '/Company_primary_lock-up_black_CMYK.svg';
-  return (
-    <img src={src} alt="Company" className="w-44 mb-10 object-contain" />
-  );
-}
-
 function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isExpired, handleClearToken }) {
   const { theme } = useTheme();
 
@@ -92,9 +82,6 @@ function LoginScreen({ directToken, setDirectToken, handleDirectTokenSubmit, isE
 
   return (
     <div className="flex flex-col items-center justify-center min-h-[80vh] text-center max-w-2xl mx-auto animate-fade-in relative z-10">
-
-      {/* Company Logo */}
-      <LoginLogo />
 
       {/* Hero Icon */}
       <div className="w-24 h-24 mb-8 rounded-3xl flex items-center justify-center animate-scale-in"

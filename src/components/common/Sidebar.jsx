@@ -62,14 +62,6 @@ const Sidebar = ({
 
     const accentColor = theme === 'light' ? '#6366f1' : '#a3e635';
 
-    const companyLogo = theme === 'dark'
-        ? '/Company_primary_lock-up_light_grey_RGB.svg'
-        : '/Company_primary_lock-up_black_CMYK.svg';
-
-    const companyMonogram = theme === 'dark'
-        ? '/Company_monogram_light_grey_RGB.svg'
-        : '/Company_monogram_dark_grey_RGB.svg';
-
     // Detect current page type
     const projectMatch = location.pathname.match(/^\/project\/([^/]+)/);
     const projectId = projectMatch ? projectMatch[1] : null;
@@ -479,14 +471,6 @@ const Sidebar = ({
                 </div>
             )}
 
-            {/* Company Logo */}
-            <div className={`mt-4 flex items-center justify-center ${isCollapsed ? '' : 'px-2'}`}>
-                <img
-                    src={isCollapsed ? companyMonogram : companyLogo}
-                    alt="Company"
-                    className={`object-contain ${isCollapsed ? 'w-8 h-8' : 'w-full max-w-[120px]'}`}
-                />
-            </div>
         </aside>
     );
 };

@@ -1,4 +1,5 @@
 @echo off
+cd /d "%~dp0.."
 echo Starting clean production build for Azure...
 
 IF EXIST dist (

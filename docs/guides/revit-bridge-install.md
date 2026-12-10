@@ -4,7 +4,7 @@ Follow these steps to move the Revit Bridge addin from this PC to your work lapt
 
 ## 📁 Step 1: Package the Files
 On **this PC**, go to the following folder and create a ZIP of the `RevitBridge` directory:
-- **Path**: `C:\Users\paras\AppData\Roaming\Autodesk\Revit\Addins\2023\`
+- **Path**: `%APPDATA%\Autodesk\Revit\Addins\2023\`
 - **Files to copy**:
   1. `RevitBridge` (The whole folder containing `RevitBridge.dll`, `Fleck.dll`, etc.)
   2. `RevitBridge.addin` (The manifest file)

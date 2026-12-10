@@ -6,7 +6,7 @@ This guide explains how to deploy the **Design Insights Hub** to Azure in 5 simp
 
 ## ⚠️ Prerequisites
 - Access to the **Azure Portal**.
-- A generated `deployment-package.zip` (Run `deploy-package.bat` in the project root to create it).
+- A generated `deployment-package.zip` (Run `scripts\deploy-package.bat` to create it).
 
 ---
 

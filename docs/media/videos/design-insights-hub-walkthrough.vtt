@@ -1,0 +1,338 @@
+WEBVTT
+
+1
+00:00:03.583 --> 00:00:04.893
+From days to minutes.
+
+2
+00:00:04.852 --> 00:00:07.371
+This is Design Insights Hub: a web-based,
+
+3
+00:00:07.329 --> 00:00:10.452
+drag-and-drop platform built on the AEC Data Model.
+
+4
+00:00:11.035 --> 00:00:15.796
+It brings a Model Checker, 4D, 5D and 6D, and AI together on one live model.
+
+5
+00:00:15.754 --> 00:00:19.521
+Here is the problem, how it works, and the impact it brings.
+
+6
+00:00:21.473 --> 00:00:24.723
+Our BIM models hold almost everything a project needs to know.
+
+7
+00:00:24.681 --> 00:00:26.741
+Getting that data out is the hard part.
+
+8
+00:00:27.324 --> 00:00:31.779
+Every team does it differently: Dynamo scripts, schedules exported to Excel,
+
+9
+00:00:31.738 --> 00:00:34.102
+Power BI connectors, or copying by hand.
+
+10
+00:00:34.060 --> 00:00:36.077
+And most of it needs a specialist.
+
+11
+00:00:36.660 --> 00:00:39.848
+By the time the dashboard is ready, the model has already moved on.
+
+12
+00:00:40.432 --> 00:00:43.150
+So teams wait until the next day, or up to a week,
+
+13
+00:00:43.108 --> 00:00:45.078
+for answers the model already holds.
+
+14
+00:00:46.694 --> 00:00:48.810
+Design Insights Hub solves this.
+
+15
+00:00:48.768 --> 00:00:50.689
+It is one web-based platform,
+
+16
+00:00:50.648 --> 00:00:55.226
+connected live to the model in Forma through the AEC Data Model API on
+
+17
+00:00:55.184 --> 00:00:56.976
+Autodesk Platform Services.
+
+18
+00:00:57.559 --> 00:00:59.447
+There are no exports and no scripts.
+
+19
+00:00:59.405 --> 00:01:01.547
+Every role works from the same live data.
+
+20
+00:01:03.167 --> 00:01:05.370
+It is a simple drag-and-drop platform.
+
+21
+00:01:05.328 --> 00:01:08.897
+Anyone can use it, with no coding and no specialist expertise.
+
+22
+00:01:10.528 --> 00:01:13.175
+Pick a model, then drop in KPI cards, filters,
+
+23
+00:01:13.133 --> 00:01:15.780
+charts and tables to build your own dashboard.
+
+24
+00:01:15.738 --> 00:01:18.498
+Every number reads straight from the live model.
+
+25
+00:01:20.111 --> 00:01:22.399
+Click any part of a chart, and every card,
+
+26
+00:01:22.358 --> 00:01:24.378
+table and the 3D view filter with it.
+
+27
+00:01:24.337 --> 00:01:26.250
+One click on Clear resets the view.
+
+28
+00:01:27.889 --> 00:01:29.590
+At its core is the Model Checker.
+
+29
+00:01:29.548 --> 00:01:33.513
+It checks every element in the model against your project or client standards.
+
+30
+00:01:34.097 --> 00:01:38.257
+You set the rules once, the hub checks every element, failures show up in 3D,
+
+31
+00:01:38.215 --> 00:01:40.236
+and the modeller fixes them in Revit.
+
+32
+00:01:41.861 --> 00:01:44.683
+Start by creating a rule set, such as sub-structure.
+
+33
+00:01:44.642 --> 00:01:48.693
+Its filter picks the elements the set applies to, for example one category.
+
+34
+00:01:50.306 --> 00:01:51.336
+Then add the rules.
+
+35
+00:01:51.294 --> 00:01:54.668
+Pick a property, choose a condition, such as exists, and add it.
+
+36
+00:01:54.626 --> 00:01:58.312
+Repeat for the super-structure and any other sets, then sync and save.
+
+37
+00:01:59.944 --> 00:02:03.541
+The hub then checks every element, and shows model health at a glance:
+
+38
+00:02:03.499 --> 00:02:06.688
+a score for each rule set, and an overall score for the model.
+
+39
+00:02:08.306 --> 00:02:11.788
+Open a rule set to see every rule, with how many elements passed,
+
+40
+00:02:11.746 --> 00:02:13.058
+failed or were excluded.
+
+41
+00:02:14.694 --> 00:02:18.203
+Click a rule, and its failing elements turn red in the 3D viewer,
+
+42
+00:02:18.161 --> 00:02:20.336
+so nobody has to search for element IDs.
+
+43
+00:02:21.972 --> 00:02:25.271
+Publish the dashboard, and the whole team works from the same checks,
+
+44
+00:02:25.229 --> 00:02:26.121
+on the live model.
+
+45
+00:02:27.750 --> 00:02:29.537
+The Revit Bridge closes the loop.
+
+46
+00:02:29.496 --> 00:02:33.293
+It is a plugin that links the hub to the model the designer has open in
+
+47
+00:02:33.252 --> 00:02:36.468
+Revit, so results move straight into Revit, with no exports.
+
+48
+00:02:37.051 --> 00:02:39.739
+From the hub, you can sync the pass and fail colours,
+
+49
+00:02:39.698 --> 00:02:42.337
+highlight or isolate elements, and clear them again.
+
+50
+00:02:43.972 --> 00:02:47.694
+In the hub, failing elements show in red, and passing elements in green.
+
+51
+00:02:49.306 --> 00:02:52.856
+With one click, the same colours appear on the elements in the open Revit
+
+52
+00:02:52.814 --> 00:02:53.241
+session.
+
+53
+00:02:54.861 --> 00:02:58.591
+Select elements in the hub to highlight them, or isolate them in Revit,
+
+54
+00:02:58.549 --> 00:03:00.876
+so the modeller sees only what needs fixing.
+
+55
+00:03:02.500 --> 00:03:04.484
+When the fixes are done, clear the colours,
+
+56
+00:03:04.443 --> 00:03:06.382
+and the model is ready for the next check.
+
+57
+00:03:08.000 --> 00:03:12.665
+The hub also brings in data the model does not hold: the programme for 4D,
+
+58
+00:03:12.623 --> 00:03:14.602
+cost for 5D, and carbon for 6D.
+
+59
+00:03:16.222 --> 00:03:19.846
+Upload each spreadsheet, the programme, the cost and the carbon data,
+
+60
+00:03:19.804 --> 00:03:22.493
+then map one model property to the matching column,
+
+61
+00:03:22.451 --> 00:03:24.673
+and every element is linked automatically.
+
+62
+00:03:26.306 --> 00:03:30.347
+Press play on the timeline, and the model shows what is built by each date.
+
+63
+00:03:30.306 --> 00:03:33.441
+The cards and charts follow the programme, stage by stage.
+
+64
+00:03:35.056 --> 00:03:36.594
+The hub also brings in AI.
+
+65
+00:03:36.553 --> 00:03:40.221
+Anyone can ask the model a question in plain language, such as:
+
+66
+00:03:40.179 --> 00:03:42.351
+which foundations are missing a Mark?
+
+67
+00:03:42.934 --> 00:03:47.067
+A large language model turns the question into an AEC Data Model query,
+
+68
+00:03:47.026 --> 00:03:49.950
+runs it on the live model, and returns the answer,
+
+69
+00:03:49.908 --> 00:03:52.025
+with the elements highlighted in 3D.
+
+70
+00:03:52.608 --> 00:03:56.748
+And through an MCP server, an AI assistant builds dashboards for you:
+
+71
+00:03:56.707 --> 00:04:00.967
+it adds charts, KPI cards and filters, and writes model-checking rules,
+
+72
+00:04:00.925 --> 00:04:02.392
+ready for you to review.
+
+73
+00:04:04.027 --> 00:04:05.101
+The impact is clear.
+
+74
+00:04:05.059 --> 00:04:07.833
+Every user said they could get to information faster,
+
+75
+00:04:07.791 --> 00:04:11.287
+and seventy-three percent had what they needed within five minutes.
+
+76
+00:04:11.870 --> 00:04:14.862
+Ninety-one percent said it cut dashboard setup effort.
+
+77
+00:04:14.820 --> 00:04:17.866
+Eighty-two percent reported faster issue investigation,
+
+78
+00:04:17.824 --> 00:04:20.925
+and the same number said it reduced manual model review.
+
+79
+00:04:21.508 --> 00:04:24.123
+Sixty-four percent valued real-time analytics:
+
+80
+00:04:24.081 --> 00:04:26.191
+answers straight from the live model,
+
+81
+00:04:26.149 --> 00:04:28.874
+with no more waiting days or weeks for a report.
+
+82
+00:04:29.457 --> 00:04:32.593
+And ninety-one percent rated it easy or very easy to use.
+
+83
+00:04:34.223 --> 00:04:35.348
+Design Insights Hub.
+
+84
+00:04:35.307 --> 00:04:36.487
+From days to minutes.
+
